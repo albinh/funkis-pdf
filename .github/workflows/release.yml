@@ -1,6 +1,6 @@
 # Builds a release when a version tag is pushed:  git tag v0.9.0 && git push origin v0.9.0
-# Runs the tests, builds the installer (Inno Setup) and the portable exe, checks that the installer installs,
-# starts and uninstalls, and publishes both as a GitHub release (the "Download" button on funkispdf.se).
+# Runs the tests, builds the installer (Inno Setup), checks that the installer installs,
+# starts and uninstalls, and publishes it as a GitHub release (the "Download" button on funkispdf.se).
 name: Release
 
 on:
@@ -41,7 +41,6 @@ jobs:
       - name: Build
         run: |
           dotnet publish src/FunkisPdf -c Release -r win-x64 --self-contained -p:Version=${{ env.VERSION }} -p:PublishReadyToRun=true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:DebugType=none -o publish/installer
-          dotnet publish src/FunkisPdf -c Release -r win-x64 --self-contained -p:Version=${{ env.VERSION }} -p:PublishReadyToRun=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish/portable
 
       - name: Build the installer
         shell: pwsh
@@ -86,10 +85,8 @@ jobs:
         run: |
           New-Item -ItemType Directory release | Out-Null
           Copy-Item "installer\Output\FunkisPDF-$env:VERSION-setup.exe" release\
-          Copy-Item publish\portable\FunkisPDF.exe "release\FunkisPDF-$env:VERSION-portable.exe"
-          # Also under fixed names: funkispdf.se links to releases/latest/download/FunkisPDF-setup.exe.
+          # Also under a fixed name: funkispdf.se links to releases/latest/download/FunkisPDF-setup.exe.
           Copy-Item "release\FunkisPDF-$env:VERSION-setup.exe" release\FunkisPDF-setup.exe
-          Copy-Item "release\FunkisPDF-$env:VERSION-portable.exe" release\FunkisPDF-portable.exe
           Get-ChildItem release\*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content release\SHA256SUMS.txt
           Get-Content release\SHA256SUMS.txt
 
@@ -105,7 +102,6 @@ jobs:
           **Funkis PDF $env:VERSION$beta** – en snabb, avskalad PDF-läsare för ritningar. / A fast, uncluttered PDF reader for drawings.
 
           - ``FunkisPDF-$env:VERSION-setup.exe`` – installationsprogram för Windows 10/11 (ingen administratörsbehörighet behövs) / installer
-          - ``FunkisPDF-$env:VERSION-portable.exe`` – en enda fil, ingen installation / single file, no installation
 
           Programmet är ännu inte kodsignerat: Windows kan visa "Windows skyddade datorn". Välj *Mer information → Kör ändå*.
           The program is not code-signed yet: Windows may show "Windows protected your PC". Choose *More info → Run anyway*.

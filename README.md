@@ -4,7 +4,7 @@ A fast, uncluttered PDF reader for drawings – for everyone who reads them: arc
 
 > 🇸🇪 En snabb, avskalad PDF-läsare för ritningar. Programmet finns på svenska och engelska – läs mer och ladda ner på **[funkispdf.se](https://funkispdf.se)**.
 
-**Download:** [latest release](https://github.com/albinh/funkis-pdf/releases/latest) – an installer (no admin rights needed) or a single portable exe. The website's source is in [`docs/`](docs/).
+**Download:** [latest release](https://github.com/albinh/funkis-pdf/releases/latest) – an installer for Windows 10 and 11 (no admin rights needed). The website's source is in [`docs/`](docs/).
 
 ## Features
 
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File installer\dev-install.ps1
 
 Run the same two lines again to update; `installer\dev-uninstall.ps1` removes everything. Run the script in a PowerShell window opened from the Start menu: started from inside a Store app (e.g. the Claude app's terminal) the registry is virtualised, so Windows never sees the installation – the script refuses then.
 
-**New version:** change `<Version>` in `src/FunkisPdf/FunkisPdf.csproj`, commit, and push a tag (`git tag v0.9.1 && git push origin v0.9.1`). GitHub Actions ([`release.yml`](.github/workflows/release.yml)) runs the tests, builds the installer and the portable exe, installs, starts and uninstalls the program as a check, and publishes the files as a release.
+**New version:** change `<Version>` in `src/FunkisPdf/FunkisPdf.csproj`, commit, and push a tag (`git tag v0.9.1 && git push origin v0.9.1`). GitHub Actions ([`release.yml`](.github/workflows/release.yml)) runs the tests, builds the installer, installs, starts and uninstalls the program as a check, and publishes the files as a release.
 
 ## Tests
 
