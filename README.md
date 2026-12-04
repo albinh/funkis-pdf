@@ -1,126 +1,130 @@
 # Funkis PDF
 
-En snabb, avskalad PDF-läsare för ritningar. Avalonia (C#) och PDFium. Webbplats: [funkispdf.se](https://funkispdf.se) (källan ligger i `docs/`).
+A fast, uncluttered PDF reader for drawings – for everyone who reads them: architects, engineers, builders and clients. Windows, free and open source (GPLv3). C#, Avalonia and PDFium.
 
-- **Låser inte filen** medan du tittar. Den laddas om automatiskt när den ändras på disk (t.ex. ny export från Revit).
-- **Sidändringar sparas direkt.** Vid varje ändring låses filen, kontrolleras, skrivs och släpps – på några hundradelar. Är filen öppen i ett annat program, eller har den ändrats utifrån, görs ingen ändring alls. Ångra skriver tillbaka; "Återställ original" i statusraden ger exakt den ursprungliga filen. Före första ändringen läggs en kopia i `%LOCALAPPDATA%\FunkisPdf\Backup` (rensas efter 30 dagar). Bokmärken och formulär följer med.
-- **Sidor**: dra i sidpanelen för att flytta, Delete för att ta bort (sidpanelen måste ha fokus), högerklick för fler val.
-- **Mätning**: längd (med kedjemått), area, skala och kalibrering. Skalan gissas ur ritningshuvudet. Fäster mot ändpunkter, skärningar, mittpunkter, vinkelrätt och på linje.
-- **Skiss**: penna och text ovanpå ritningen (i verktygsfältet; i helskärm i en list som fälls ner vid överkanten). Visas bara i läsaren – sparas aldrig i filen.
-- **Kopiera bild** (Ctrl+C eller kameraknappen): det som syns av sidan, med mått och skisser, kopieras som bild. Toasten erbjuder "Spara", som lägger bilden i Windows mapp Skärmbilder (som Skärmklippverktyget) – aldrig bredvid PDF:en.
-- **Sök i text** (Ctrl+F): träffarna markeras på sidorna, Enter/Shift+Enter (eller F3) bläddrar. Hittar text som ligger som text i PDF:en, inte text som exporterats som linjer.
-- **En process, ett fönster per fil**. Öppnas en PDF medan programmet redan körs (t.ex. dubbelklick i Utforskaren) lämnas den över till det som körs – på under 0,1 s – och en fil som redan är öppen tas fram i sitt fönster.
-- **Andra filer i mappen**: "Välj annan PDF i samma mapp" i verktygsfältet visar alla PDF:er i mappen med en förhandsvisning av första sidan, antal sidor och när filen ändrades. Skriv för att filtrera, pilar och Enter för att öppna. ← → (eller pilarna som syns när musen är vid ritningens kant) bläddrar direkt till föregående/nästa fil.
+> 🇸🇪 En snabb, avskalad PDF-läsare för ritningar. Programmet finns på svenska och engelska – läs mer och ladda ner på **[funkispdf.se](https://funkispdf.se)**.
 
-## Kortkommandon
+**Download:** [latest release](https://github.com/albinh/funkis-pdf/releases/latest) – an installer (no admin rights needed) or a single portable exe. The website's source is in [`docs/`](docs/).
+
+## Features
+
+- **Doesn't lock the file** while you look at it. It reloads by itself when the file changes on disk (e.g. a new export from Revit).
+- **Page changes are saved directly.** For each change the file is locked, checked, written and released – in a few hundredths of a second. If the file is open in another program, or has changed from outside, nothing is changed at all. Undo writes back; "Restore original" in the status bar gives exactly the original file. Before the first change a copy is put in `%LOCALAPPDATA%\FunkisPdf\Backup` (cleared after 30 days). Bookmarks and forms are kept.
+- **Pages**: drag in the page panel to move, Delete to remove (with the page panel focused), right-click for more.
+- **Measuring**: length (with chained dimensions), area, scale and calibration. The scale is guessed from the title block. Snaps to endpoints, intersections, midpoints, perpendicular and on-line.
+- **Sketching**: pen and text on top of the drawing (in the toolbar; in full screen in a bar that drops down at the top edge). Shown in the reader only – never saved to the file.
+- **Copy image** (Ctrl+C or the camera button): what you see of the page, with measurements and sketches, is copied as an image. The toast offers "Save", which puts the image in Windows' Screenshots folder (like the Snipping Tool) – never next to the PDF.
+- **Text search** (Ctrl+F): hits are highlighted on the pages, Enter/Shift+Enter (or F3) steps through them. Finds text stored as text in the PDF, not text exported as lines.
+- **One process, one window per file.** A PDF opened while the program runs (e.g. a double-click in Explorer) is handed to the running program in under 0.1 s, and a file that is already open is brought forward in its window.
+- **Other files in the folder**: "Choose another PDF in the same folder" in the toolbar lists every PDF in the folder with a preview of its first page, page count and when it changed. Type to filter, arrows and Enter to open. ← → (or the arrows that appear when the mouse is at the edge of the drawing) go straight to the previous/next file.
+- **Full screen** for meetings: arrows, space or the mouse wheel turn whole pages.
+
+## Keyboard shortcuts
 
 | | |
 |---|---|
-| Ctrl+O / Ctrl+Shift+S | Öppna / Spara en kopia som |
-| Ctrl+W | Stäng fönstret |
-| Ctrl+C | Kopiera bild av vyn (med mått och skisser) |
-| Ctrl+F, Enter / Shift+Enter, F3 | Sök i texten, nästa / föregående träff |
-| Ctrl+Z / Ctrl+Y | Ångra / Gör om (sidordning och rotation; med penna/text valt: senaste skissen) |
-| Ctrl+R / Ctrl+Shift+R | Rotera markerade sidor (eller aktuell sida) medurs / moturs |
-| V, L, A, K | Panorera, Mät längd, Mät area, Skala/kalibrera |
-| P, T | Penna, Text (Enter avslutar texten, Shift+Enter ny rad) |
-| Enter / dubbelklick / högerklick | Avsluta mätning |
-| Esc | Avbryt mätning, avmarkera, tillbaka till panorering |
-| Delete | Ta bort markerad mätning eller skiss (markera med handen) |
-| Shift (vid mätning) | Rak linje |
-| Mellanknapp eller mellanslag + dra | Panorera i alla verktyg |
-| Ctrl+hjul, Ctrl+Plus/Minus | Zooma |
-| Ctrl+0 / Ctrl+1 / Ctrl+2 | Hela sidan / 100 % / Sidbredd |
-| PgUp/PgDn, Home/End | Bläddra sidor |
-| Ctrl+B | Visa/dölj sidpanel |
-| ← / → | Föregående/nästa PDF i samma mapp |
-| F11 eller Ctrl+L | Helskärm (presentation): pilar, mellanslag eller mushjul byter sida, Esc avslutar |
-| Alt (vid mätning) | Mät utan fästning |
+| Ctrl+O / Ctrl+Shift+S | Open / Save a copy as |
+| Ctrl+W | Close the window |
+| Ctrl+C | Copy an image of the view (with measurements and sketches) |
+| Ctrl+F, Enter / Shift+Enter, F3 | Search the text, next / previous hit |
+| Ctrl+Z / Ctrl+Y | Undo / Redo (page order and rotation; with pen/text selected: the last sketch) |
+| Ctrl+R / Ctrl+Shift+R | Rotate the selected pages (or the current page) clockwise / counter-clockwise |
+| V, L, A, K | Pan, Measure length, Measure area, Scale/calibrate |
+| P, T | Pen, Text (Enter finishes the text, Shift+Enter new line) |
+| Enter / double-click / right-click | Finish measuring |
+| Esc | Cancel measuring, deselect, back to panning |
+| Delete | Delete the selected measurement or sketch (select with the hand) |
+| Shift (while measuring) | Straight line |
+| Alt (while measuring) | Measure without snapping |
+| Middle button, or space + drag | Pan in any tool |
+| Ctrl+wheel, Ctrl+Plus/Minus | Zoom |
+| Ctrl+0 / Ctrl+1 / Ctrl+2 | Whole page / 100 % / Page width |
+| PgUp/PgDn, Home/End | Page through |
+| Ctrl+B | Show/hide the page panel |
+| ← / → | Previous/next PDF in the same folder |
+| F11 or Ctrl+L | Full screen (presentation): arrows, space or the wheel change page, Esc exits |
+| F1 | About Funkis PDF, licence |
 
-## Bygga och köra
+## Building and running
 
-```powershell
-dotnet run --project src/FunkisPdf -- "C:\sökväg\ritning.pdf"
-```
-
-Fristående version för Windows:
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
-dotnet publish src/FunkisPdf -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o publish/win
+dotnet run --project src/FunkisPdf -- "C:\path\drawing.pdf"
 ```
 
-En enda portabel exe-fil (ca 33 MB, ingen installation, startar på ca 0,6 s):
+A single portable exe (about 35 MB, no installation, starts in about 0.6 s):
 
 ```powershell
 dotnet publish src/FunkisPdf -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish/portable
 ```
 
-Exe-filen packar vid första starten upp PDFium och Skia till `%TEMP%\.net\FunkisPDF`.
+On first start the exe unpacks PDFium and Skia to `%TEMP%\.net\FunkisPDF`.
 
-Installera på den egna datorn utan Inno Setup (samma mapp, startmeny och registrering för .pdf som installationsprogrammet), till exempel för att testköra:
+The installer is built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from [`installer/FunkisPdf.iss`](installer/FunkisPdf.iss). It installs per user without admin rights and registers the program for .pdf ("Open with" and Default apps).
+
+To install on your own machine without Inno Setup (same folder, Start menu entry and .pdf registration), e.g. for test runs:
 
 ```powershell
 dotnet publish src/FunkisPdf -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:DebugType=none -o publish/installer
 powershell -ExecutionPolicy Bypass -File installer\dev-install.ps1
 ```
 
-Kör samma två rader igen för att uppdatera. `installer\dev-uninstall.ps1` tar bort allt igen.
+Run the same two lines again to update; `installer\dev-uninstall.ps1` removes everything. Run the script in a PowerShell window opened from the Start menu: started from inside a Store app (e.g. the Claude app's terminal) the registry is virtualised, so Windows never sees the installation – the script refuses then.
 
-Kör skriptet i ett PowerShell-fönster öppnat från Startmenyn. Startat inifrån en Store-app (t.ex. Claude-appens terminal) virtualiseras registret, så Windows ser aldrig installationen – skriptet säger då ifrån.
+**New version:** change `<Version>` in `src/FunkisPdf/FunkisPdf.csproj`, commit, and push a tag (`git tag v0.9.1 && git push origin v0.9.1`). GitHub Actions ([`release.yml`](.github/workflows/release.yml)) runs the tests, builds the installer and the portable exe, installs, starts and uninstalls the program as a check, and publishes the files as a release.
 
-**Ny version:** ändra `<Version>` i `src/FunkisPdf/FunkisPdf.csproj`, committa och pusha en tagg (`git tag v0.9.1 && git push origin v0.9.1`). GitHub Actions (`.github/workflows/release.yml`) kör testerna, bygger installationsprogrammet med Inno Setup och den portabla exe-filen, provinstallerar, startar och avinstallerar, och lägger filerna i en release.
+## Tests
 
-## Tester
-
-Testerna skapar egna, påhittade PDF-filer (`tests/Fixtures/TestPdf.cs`), så de behöver inga riktiga ritningar och kan köras var som helst. Varje kontroll skrivs ut som `ok` eller `FAIL`; avslutningskoden är 0 bara om allt gick igenom.
+The tests make their own, made-up PDF files ([`tests/Fixtures/TestPdf.cs`](tests/Fixtures/TestPdf.cs)), so they need no real drawings and run anywhere. Each check prints `ok` or `FAIL`; the exit code is 0 only if everything passed.
 
 ```
 dotnet run --project tests/CoreCheck -c Release
-dotnet run --project tests/Screens -c Release                      # språket följer Windows
-FUNKIS_LANG=en dotnet run --project tests/Screens -c Release -- artifacts/screens-en
+dotnet run --project tests/Screens -c Release                      # language follows Windows
+FUNKIS_LANG=sv dotnet run --project tests/Screens -c Release -- artifacts/screens-sv
 ```
 
-- `tests/CoreCheck` – kärnan utan gränssnitt: läsning, rendering, skalgissning, fästning, textsökning, direktsparning, backup, lås, ångra, ändrad på disk, rotation. Med egna filer som argument (`CoreCheck a.pdf b.pdf`) görs de allmänna kontrollerna på dem – **testet skriver till filerna, kör bara på kopior.**
-- `tests/Screens` – kör det riktiga fönstret utan skärm, med simulerad mus och tangentbord: skalfråga, mätning med fästning, flytta/rotera sidor, toast-texter, ångra, omladdning, bläddring, fillistan, fullskärm, skiss, sök och kopiera/spara bild. Sparar skärmbilder i `artifacts/screens-<språk>/`.
-
-- `tests/Stress` – kör allt programmet gör med en fil (öppna, rendera, text, skalgissning, fästning, sök, flytta sidor och ångra på en kopia) på varje PDF i en eller flera mappar. Varje fil körs i en egen process, så en krasch inne i PDFium stoppar bara den filen. Rapporten (`artifacts/stress/report.txt`) delar upp filerna i krasch, hänger sig, fel, fel resultat, långsam, vägrad med meddelande och ok. Kända problem som inte går att rätta i Funkis PDF står i `tests/Stress/known-problems.txt`.
+- `tests/CoreCheck` – the core without UI: reading, rendering, scale guessing, snapping, text search, direct saving, backup, locking, undo, changed on disk, rotation, crash log. With your own files as arguments (`CoreCheck a.pdf b.pdf`) the general checks run on them – **the test writes to the files, run it on copies only.**
+- `tests/Screens` – runs the real window headless, with simulated mouse and keyboard: scale prompt, measuring with snapping, moving/rotating pages, toast texts, undo, reload, folder browsing and the file list, full screen, sketching, search, copy/save image, error handling and About. Saves screenshots in `artifacts/screens-<language>/`.
+- `tests/Stress` – does everything the program does with a file (open, render, text, scale guess, snapping, search, page edit and undo on a copy) on every PDF in one or more folders. Each file runs in its own process, so a crash inside PDFium only stops that file. The report (`artifacts/stress/report.txt`) sorts the files into crash, hang, error, wrong result, slow, refused with a message, and ok. Known problems that can't be fixed in Funkis PDF are listed in [`tests/Stress/known-problems.txt`](tests/Stress/known-problems.txt).
 
 ```
-bash tests/Stress/get-corpus.sh ../pdf-corpus                    # ca 1 900 test-PDF:er från pdf.js, qpdf och py-pdf (ca 210 MB)
+bash tests/Stress/get-corpus.sh ../pdf-corpus                    # ~1,900 test PDFs from pdf.js, qpdf and py-pdf (~210 MB)
 dotnet run --project tests/Stress -c Release -- ../pdf-corpus
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) kör båda på varje push och pull request, gränssnittstestet på engelska och svenska. Sedan byggs den portabla exe-filen och startas en gång. Skärmbilderna och exe-filen bifogas körningen. Stresstestet körs som ett eget jobb bredvid, och dess rapport bifogas också.
+GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) runs CoreCheck and the UI test in English and Swedish on every push and pull request, then builds the portable exe and starts it once. The stress test runs as a separate job. Screenshots, the exe and the stress report are attached to each run.
 
-## Diagnostik
+## Diagnostics
 
-- `FUNKIS_LOG=<fil>` loggar filhändelser (omladdning m.m.).
-- `FUNKIS_TIMING=<fil>` mäter starttiden och stänger appen direkt.
-- `FUNKIS_SCREENSHOTS=<mapp>` sparar bilder där i stället för i Skärmbilder (används av testerna).
-- `FUNKIS_BACKUPDIR=<mapp>` lägger säkerhetskopiorna där i stället för i `%LOCALAPPDATA%\FunkisPdf\Backup` (används av stresstestet).
-- `FUNKIS_LANG=sv|en` tvingar fram ett språk (och talformat). Annars följer språket Windows visningsspråk: svenska om det är svenska, annars engelska.
+- `FUNKIS_LOG=<file>` logs file events (reloads etc.).
+- `FUNKIS_TIMING=<file>` measures the startup time and closes the app right away.
+- `FUNKIS_SCREENSHOTS=<folder>` saves images there instead of in Screenshots (used by the tests).
+- `FUNKIS_BACKUPDIR=<folder>` puts the backups there instead of in `%LOCALAPPDATA%\FunkisPdf\Backup` (used by the stress test).
+- `FUNKIS_LANG=sv|en` forces a language (and number format). Otherwise the language follows Windows' display language: Swedish if it is Swedish, otherwise English.
 
-## Fel och kraschloggar
+## Errors and crash logs
 
-Loggar sparas i `%LOCALAPPDATA%\FunkisPdf\Logs` (`FUNKIS_LOGDIR` ändrar mappen). Ingenting skickas någonstans.
+Logs are kept in `%LOCALAPPDATA%\FunkisPdf\Logs` (`FUNKIS_LOGDIR` changes the folder). Nothing is sent anywhere.
 
-- `session.log` – korta anteckningar om vad programmet gör (öppnad fil, verktyg, sidändringar). Bara filnamn, aldrig hela sökvägar eller innehåll.
-- `crash-*.txt` – en rapport per oväntat fel: version, Windows, språk, felet och de senaste anteckningarna. De 20 senaste sparas.
-- Fel i gränssnittet eller i en åtgärd fångas: programmet visar "Något gick fel" och fortsätter.
-- En krasch som .NET inte kan fånga (t.ex. inne i PDFium) märks vid nästa start, eftersom markeringsfilen `running` finns kvar: då blir förra sessionens logg en rapport och en toast erbjuder "Visa logg".
+- `session.log` – short notes of what the program does (file opened, tool, page changes). File names only, never full paths or contents.
+- `crash-*.txt` – one report per unexpected error: version, Windows, language, the error and the latest notes. The 20 newest are kept.
+- Errors in the UI or in an action are caught: the program shows "Something went wrong" and carries on.
+- A crash .NET can't catch (e.g. inside PDFium) is noticed at the next start, because the `running` marker is still there: the previous session's log becomes a report and a toast offers "Show log".
 
-## Språk
+## Languages
 
-Texterna står på engelska i koden (`L.T("…")` / `L.F("…{0}", x)`) och den engelska texten är nyckeln. Svenska finns i `src/FunkisPdf/L.Sv.cs`. Ett nytt språk är en ny ordbok av samma slag plus en rad i `L.Pick()`. Mått och tal formateras enligt Windows regionala inställningar.
+UI texts are written in English in the code (`L.T("…")` / `L.F("…{0}", x)`), and the English text is the key. Swedish is in [`src/FunkisPdf/L.Sv.cs`](src/FunkisPdf/L.Sv.cs). A new language is a new dictionary of the same kind plus a line in `L.Pick()`. Measurements and numbers follow Windows' regional settings.
 
-## Begränsningar just nu
+## Current limitations
 
-- Mätningar, skisser och skalor sparas inte i filen; de finns kvar så länge filen är öppen (även vid omladdning).
-- Ett fåtal extrema filer klarar PDFium inte (se `tests/Stress/known-problems.txt`): en kraschar, två tar minuter att rita. En sida som PDFium inte kan läsa visas tom.
-- Fästning fungerar bara mot vektorlinjer, inte mot ritningar som ligger som bild i PDF:en.
+- Measurements, sketches and scales are not saved in the file; they stay while the file is open (also across reloads).
+- A few extreme files are too much for PDFium (see `tests/Stress/known-problems.txt`): one crashes, two take minutes to draw. A page PDFium can't read is shown blank.
+- Snapping works on vector lines only, not on drawings stored as images in the PDF.
+- The program is not code-signed yet, so Windows SmartScreen warns on first start.
 
-## Licens
+## Licence
 
-Funkis PDF är fri programvara under [GNU General Public License, version 3 eller senare](LICENSE) (GPL-3.0-or-later). Copyright © 2026 Albin Holmgren.
+Funkis PDF is free software under the [GNU General Public License, version 3 or later](LICENSE) (GPL-3.0-or-later). Copyright © 2026 Albin Holmgren.
 
-Programmet bygger på PDFium, Avalonia, SkiaSharp, typsnittet Inter och .NET. Alla har tillåtande licenser som fungerar med GPLv3. Texterna finns i [`licenses/`](licenses/) och samlade i [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (byggs med `python licenses/make_notices.py`), och följer med programmet: som filer i installationsmappen och i "Om Funkis PDF" (F1 eller versionsnumret i statusraden).
+It builds on PDFium, Avalonia, SkiaSharp, the Inter typeface and .NET – all under permissive licences compatible with GPLv3. Their texts are in [`licenses/`](licenses/) and collected in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (built with `python licenses/make_notices.py`). They ship with the program: as files in the install folder and under "About Funkis PDF" (F1, or the version number in the status bar).
