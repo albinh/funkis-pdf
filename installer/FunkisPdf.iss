@@ -1,4 +1,4 @@
-; Installer for Funkis PDF (Inno Setup 6).
+﻿; Installer for Funkis PDF (Inno Setup 6).
 ; Build: first  dotnet publish ... -o publish/installer  (see README), then
 ;       ISCC installer\FunkisPdf.iss /DAppVersion=0.9.0
 ;
@@ -11,6 +11,7 @@
   #define AppVersion "0.9.0"
 #endif
 #define AppName "Funkis PDF"
+#define AppPublisher "Albin Holmgren"
 #define AppExe "FunkisPDF.exe"
 #define ProgId "FunkisPDF.pdf"
 #define RegName "FunkisPDF"
@@ -21,7 +22,12 @@ AppId={{6F1C2A0E-4B7D-4E59-9C3A-2D8B5E7F1A44}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Albin Holmgren
+AppPublisher={#AppPublisher}
+AppPublisherURL=https://funkispdf.se
+AppSupportURL=https://github.com/albinh/funkis-pdf/issues
+AppUpdatesURL=https://funkispdf.se
+AppCopyright=Copyright (C) 2026 {#AppPublisher}. GPL-3.0-or-later.
+VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\Funkis PDF
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -46,19 +52,29 @@ OutputDir=Output
 OutputBaseFilename=FunkisPDF-{#AppVersion}-setup
 
 [Languages]
+; Swedish is not in every Inno Setup installation: without it the installer is in English only.
 #ifexist "compiler:Languages\Swedish.isl"
+  #define HaveSwedish
 Name: "sv"; MessagesFile: "compiler:Languages\Swedish.isl"
 #endif
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+#ifdef HaveSwedish
 sv.DefaultApps=Välj {#AppName} som standard för PDF-filer (öppnar Windows inställningar)
+#endif
 en.DefaultApps=Make {#AppName} the default for PDF files (opens Windows Settings)
+#ifdef HaveSwedish
 sv.LaunchApp=Starta {#AppName}
+#endif
 en.LaunchApp=Launch {#AppName}
+#ifdef HaveSwedish
 sv.PdfDocument=PDF-dokument
+#endif
 en.PdfDocument=PDF document
+#ifdef HaveSwedish
 sv.Description=Snabb, avskalad PDF-läsare för ritningar: mät, sök och ändra sidor.
+#endif
 en.Description=Fast, minimal PDF viewer for drawings: measure, search and edit pages.
 
 [Files]
@@ -76,7 +92,7 @@ Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell\open\command"; ValueType: s
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\{#AppExe}"",0"
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\Application"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:Description}"
-Root: HKA; Subkey: "Software\Classes\{#ProgId}\Application"; ValueType: string; ValueName: "ApplicationCompany"; ValueData: "{#AppName}"
+Root: HKA; Subkey: "Software\Classes\{#ProgId}\Application"; ValueType: string; ValueName: "ApplicationCompany"; ValueData: "{#AppPublisher}"
 ; Listed in "Open with" for .pdf (doesn't take over the default).
 Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "{#ProgId}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey

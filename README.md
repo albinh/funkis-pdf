@@ -68,6 +68,8 @@ Kör samma två rader igen för att uppdatera. `installer\dev-uninstall.ps1` tar
 
 Kör skriptet i ett PowerShell-fönster öppnat från Startmenyn. Startat inifrån en Store-app (t.ex. Claude-appens terminal) virtualiseras registret, så Windows ser aldrig installationen – skriptet säger då ifrån.
 
+**Ny version:** ändra `<Version>` i `src/FunkisPdf/FunkisPdf.csproj`, committa och pusha en tagg (`git tag v0.9.1 && git push origin v0.9.1`). GitHub Actions (`.github/workflows/release.yml`) kör testerna, bygger installationsprogrammet med Inno Setup och den portabla exe-filen, provinstallerar, startar och avinstallerar, och lägger filerna i en release.
+
 ## Tester
 
 Testerna skapar egna, påhittade PDF-filer (`tests/Fixtures/TestPdf.cs`), så de behöver inga riktiga ritningar och kan köras var som helst. Varje kontroll skrivs ut som `ok` eller `FAIL`; avslutningskoden är 0 bara om allt gick igenom.

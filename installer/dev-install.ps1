@@ -57,7 +57,7 @@ Set-Reg "Classes\$ProgId\shell\open\command" '' $open
 Set-Reg "Classes\$ProgId\Application" 'ApplicationName' $AppName
 Set-Reg "Classes\$ProgId\Application" 'ApplicationIcon' "`"$exe`",0"
 Set-Reg "Classes\$ProgId\Application" 'ApplicationDescription' $desc
-Set-Reg "Classes\$ProgId\Application" 'ApplicationCompany' $AppName
+Set-Reg "Classes\$ProgId\Application" 'ApplicationCompany' 'Albin Holmgren'
 Set-Reg "Classes\.pdf\OpenWithProgids" $ProgId ''
 Set-Reg "Classes\Applications\$AppExe" 'FriendlyAppName' $AppName
 Set-Reg "Classes\Applications\$AppExe\SupportedTypes" '.pdf' ''
