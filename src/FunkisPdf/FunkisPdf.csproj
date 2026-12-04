@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Version>0.9.0</Version>
+    <Product>Funkis PDF</Product>
+    <Company>Albin Holmgren</Company>
+    <Copyright>Copyright © 2026 Albin Holmgren. GPL-3.0-or-later.</Copyright>
+    <ApplicationIcon>../../assets/app.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>FunkisPDF</AssemblyName>
+    <RootNamespace>FunkisPdf</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilationQuickStartForLoops>true</TieredCompilationQuickStartForLoops>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="160.0.8193" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="160.0.8193" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8193" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/app.ico" LogicalName="app.ico" />
+    <!-- Shown from "About": the licence must travel with the program, also as a single exe. -->
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <!-- ...and lie next to it in the installed folder. -->
+    <None Include="../../LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+    <None Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+</Project>

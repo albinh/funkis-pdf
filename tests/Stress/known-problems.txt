@@ -1,0 +1,7 @@
+# Files in the test collections with problems we know about and can't fix in Funkis PDF itself.
+# They are still run every time; the stress test fails only on problems not listed here, and says when a listed one goes away.
+# Format: file name<TAB>reason
+
+jpx_numcomps.pdf	Crash inside PDFium (JPEG 2000 image with an odd number of colour components). Latest PDFium (160.0.8193).
+tiling-pattern-tiny-steps.pdf	PDFium takes several minutes to draw a pattern with microscopic repeat steps.
+tiling-pattern-tiny-steps-large.pdf	Same as tiling-pattern-tiny-steps.pdf.
