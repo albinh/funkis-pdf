@@ -3,13 +3,21 @@ using System.Runtime.InteropServices;
 
 namespace FunkisPdf.Pdf;
 
+/// <summary>How pages are sized on the paper.</summary>
+public enum PrintScaling
+{
+    /// <summary>100 %, centred on the paper: the drawing keeps its scale. A page larger than the paper is cut at the edges.</summary>
+    ActualSize,
+    /// <summary>As large as fits in the printer's printable area (smaller or larger than 100 %).</summary>
+    Fit,
+}
+
+/// <summary>Pages printed, and the smallest and largest size they were printed at (1 = 100 %).</summary>
+public sealed record PrintResult(int Pages, double MinScale, double MaxScale);
+
 /// <summary>
 /// Printing on Windows: the standard Windows print dialog, then each page drawn with PDFium in strips and
-/// sent to the printer as bitmaps at up to 600 dpi.
-///
-/// Scale matters for drawings, so a page that fits on the paper is printed at 100 % (an A3 drawing on A3 paper
-/// stays to scale; the printer's own margin may cut a few millimetres at the edge). Only pages larger than the
-/// paper are shrunk to fit. Portrait/landscape is chosen per page.
+/// sent to the printer as bitmaps at up to 600 dpi. Portrait/landscape is chosen per page.
 /// </summary>
 public static unsafe partial class Printing
 {
@@ -108,7 +116,7 @@ public static unsafe partial class Printing
     /// Prints <paramref name="job"/>'s pages of <paramref name="doc"/>. <paramref name="outputFile"/> sends the
     /// job to a file instead (for "Microsoft Print to PDF" in the tests). Throws on failure. Returns the page count.
     /// </summary>
-    public static int Print(Job job, PdfDoc doc, string title, string? outputFile = null, CancellationToken ct = default)
+    public static PrintResult Print(Job job, PdfDoc doc, string title, PrintScaling scaling, string? outputFile = null, CancellationToken ct = default)
     {
         var hdc = job.Dc;
         fixed (char* t = title)
@@ -118,6 +126,7 @@ public static unsafe partial class Printing
             if (StartDocW(hdc, &di) <= 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
         int printed = 0;
+        double min = double.MaxValue, max = 0;
         try
         {
             foreach (var page in job.Pages)
@@ -127,7 +136,8 @@ public static unsafe partial class Printing
                 var size = doc.PageSizes[page];
                 SetOrientation(job, size.Width > size.Height);
                 if (StartPage(hdc) <= 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
-                PrintPage(hdc, doc, page);
+                double s = PrintPage(hdc, doc, page, scaling);
+                min = Math.Min(min, s); max = Math.Max(max, s);
                 if (EndPage(hdc) <= 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
                 printed++;
             }
@@ -138,7 +148,7 @@ public static unsafe partial class Printing
             AbortDoc(hdc);
             throw;
         }
-        return printed;
+        return new PrintResult(printed, printed > 0 ? min : 1, printed > 0 ? max : 1);
     }
 
     /// <summary>Turns the paper to match the page (between pages, via ResetDC). Drivers that can't simply ignore it.</summary>
@@ -156,7 +166,8 @@ public static unsafe partial class Printing
         finally { GlobalUnlock(job.DevMode); }
     }
 
-    static void PrintPage(IntPtr hdc, PdfDoc doc, int page)
+    /// <summary>Prints one page; returns the size it was printed at (1 = 100 %).</summary>
+    static double PrintPage(IntPtr hdc, PdfDoc doc, int page, PrintScaling scaling)
     {
         double dpiX = GetDeviceCaps(hdc, LOGPIXELSX), dpiY = GetDeviceCaps(hdc, LOGPIXELSY);
         double physW = GetDeviceCaps(hdc, PHYSICALWIDTH), physH = GetDeviceCaps(hdc, PHYSICALHEIGHT);
@@ -167,12 +178,11 @@ public static unsafe partial class Printing
 
         var size = doc.PageSizes[page];
         double pageW = size.Width, pageH = size.Height;                // points
-        double paperW = physW / dpiX * 72, paperH = physH / dpiY * 72;  // points
 
-        // To scale if it fits on the paper (1 % slack for rounding in paper sizes), otherwise shrink to the printable area.
         double s, x, y; // x, y: top left in device pixels (relative to the printable area)
-        if (pageW <= paperW * 1.01 && pageH <= paperH * 1.01)
+        if (scaling == PrintScaling.ActualSize)
         {
+            // Centred on the sheet itself, not the printable area, so an A3 page on A3 lines up with the paper.
             s = 1;
             x = (physW - pageW * dpiX / 72) / 2 - offX;
             y = (physH - pageH * dpiY / 72) / 2 - offY;
@@ -186,39 +196,48 @@ public static unsafe partial class Printing
         double destW = pageW * s * dpiX / 72, destH = pageH * s * dpiY / 72;
 
         // Render at the printer's resolution, at most 600 dpi, in strips so huge sheets don't need huge memory.
+        // Only the part that lands inside the printable area is rendered (at 100 % a big sheet on small paper is cut).
         double r = Math.Min(Math.Min(dpiX, dpiY), 600);
         double scale = s * r / 72;                       // pixels per point
         int w = Math.Max(1, (int)Math.Round(pageW * scale));
         int h = Math.Max(1, (int)Math.Round(pageH * scale));
-        int stripH = Math.Max(16, 8_000_000 / (w * 4));
-        int stride = (w * 3 + 3) & ~3;
-        var rgb = new byte[stride * stripH];
-        var bi = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = w, biPlanes = 1, biBitCount = 24 };
+        double kx = destW / w, ky = destH / h;           // device pixels per rendered pixel
+        int rx0 = Math.Clamp((int)Math.Floor((0 - x) / kx), 0, w), rx1 = Math.Clamp((int)Math.Ceiling((printW - x) / kx), 0, w);
+        int ry0 = Math.Clamp((int)Math.Floor((0 - y) / ky), 0, h), ry1 = Math.Clamp((int)Math.Ceiling((printH - y) / ky), 0, h);
+        int rw = rx1 - rx0;
+        if (rw <= 0 || ry1 <= ry0) return s;
 
-        for (int y0 = 0; y0 < h; y0 += stripH)
+        int stripH = Math.Max(16, 8_000_000 / (rw * 4));
+        int stride = (rw * 3 + 3) & ~3;
+        var rgb = new byte[stride * stripH];
+        var bi = new BITMAPINFOHEADER { biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = rw, biPlanes = 1, biBitCount = 24 };
+        int dx0 = (int)Math.Round(x + rx0 * kx), dx1 = (int)Math.Round(x + rx1 * kx);
+
+        for (int y0 = ry0; y0 < ry1; y0 += stripH)
         {
-            int sh = Math.Min(stripH, h - y0);
-            var bgra = doc.Render(page, scale, 0, y0 / scale, w, sh);
+            int sh = Math.Min(stripH, ry1 - y0);
+            var bgra = doc.Render(page, scale, rx0 / scale, y0 / scale, rw, sh);
             if (bgra == null) continue; // unreadable page: leave it blank
             for (int row = 0; row < sh; row++)
             {
-                int si = row * w * 4, di = row * stride;
-                for (int col = 0; col < w; col++, si += 4, di += 3)
+                int si = row * rw * 4, di = row * stride;
+                for (int col = 0; col < rw; col++, si += 4, di += 3)
                 {
                     rgb[di] = bgra[si]; rgb[di + 1] = bgra[si + 1]; rgb[di + 2] = bgra[si + 2];
                 }
             }
             bi.biHeight = -sh; // top-down
-            int dy0 = (int)Math.Round(y + (double)y0 / h * destH);
-            int dy1 = (int)Math.Round(y + (double)(y0 + sh) / h * destH);
+            int dy0 = (int)Math.Round(y + y0 * ky);
+            int dy1 = (int)Math.Round(y + (y0 + sh) * ky);
             fixed (byte* bits = rgb)
             {
                 var bip = bi;
-                if (StretchDIBits(hdc, (int)Math.Round(x), dy0, (int)Math.Round(destW), Math.Max(1, dy1 - dy0),
-                        0, 0, w, sh, bits, &bip, DIB_RGB_COLORS, SRCCOPY) == 0)
+                if (StretchDIBits(hdc, dx0, dy0, Math.Max(1, dx1 - dx0), Math.Max(1, dy1 - dy0),
+                        0, 0, rw, sh, bits, &bip, DIB_RGB_COLORS, SRCCOPY) == 0)
                     throw new InvalidOperationException(L.T("The printer did not accept the page."));
             }
         }
+        return s;
     }
 
     // ---------- Win32 ----------

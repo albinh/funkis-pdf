@@ -168,7 +168,7 @@ public static partial class L
         ["Could not make a backup copy of the original, so the file was not changed. ({0})"] = "Det gick inte att göra en säkerhetskopia av originalet, så filen ändrades inte. ({0})",
         ["The file has changed – showing the latest version. Measurements and sketches on pages that changed were removed."] = "Filen har ändrats – den senaste versionen visas. Mått och skisser på sidor som ändrats togs bort.",
         ["Measurements and sketches on pages that changed were removed."] = "Mått och skisser på sidor som ändrats togs bort.",
-        ["Print (Ctrl+P)\nA page that fits on the paper is printed at 100 %, so the scale is kept. Larger pages are shrunk to fit."] = "Skriv ut (Ctrl+P)\nEn sida som får plats på papperet skrivs ut i 100 %, så skalan behålls. Större sidor förminskas så att de får plats.",
+        ["Print (Ctrl+P)\nChoose actual size (keeps the scale) or fit to paper, then printer and paper."] = "Skriv ut (Ctrl+P)\nVälj verklig storlek (behåller skalan) eller anpassa till papperet, sedan skrivare och papper.",
         ["Could not print"] = "Det gick inte att skriva ut",
         ["Printing 1 page…"] = "Skriver ut 1 sida…",
         ["Printing {0} pages…"] = "Skriver ut {0} sidor…",
@@ -177,5 +177,14 @@ public static partial class L
         ["The printer could not be opened."] = "Skrivaren gick inte att öppna.",
         ["The printer reported no paper size."] = "Skrivaren angav ingen pappersstorlek.",
         ["The printer did not accept the page."] = "Skrivaren tog inte emot sidan.",
+        ["Print"] = "Skriv ut",
+        ["The page is {0}. You choose the printer and paper in the next step."] = "Sidan är {0}. Skrivare och papper väljer du i nästa steg.",
+        ["Actual size (100 %)"] = "Verklig storlek (100 %)",
+        ["The drawing keeps its scale. If the page is larger than the paper, the edges are cut off."] = "Ritningen behåller sin skala. Är sidan större än papperet skärs kanterna av.",
+        ["Fit to paper"] = "Anpassa till papperet",
+        ["The whole page fits on the paper, but the scale no longer holds – 1:100 on A1 becomes about 1:200 on A3."] = "Hela sidan kommer med, men skalan stämmer inte längre – 1:100 på A1 blir ungefär 1:200 på A3.",
+        ["Continue…"] = "Fortsätt…",
+        ["Printed at {0} %."] = "Utskriven i {0} %.",
+        ["Printed at {0}–{1} %."] = "Utskriven i {0}–{1} %.",
     };
 }

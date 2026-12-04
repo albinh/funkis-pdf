@@ -510,6 +510,20 @@ Step("15. About: version, licence, no warranty (F1)", () =>
     Check.That(WaitFor(() => w.OwnedWindows.Count == 0, 2000), "Enter closes it");
 });
 
+Step("16. Print: choose 100 % or fit to paper first (Ctrl+P)", () =>
+{
+    // Only our own dialog: Esc cancels it, so the Windows print dialog never opens here.
+    Key1(w, Key.P, PhysicalKey.P, "p", RawInputModifiers.Control);
+    Check.That(WaitFor(() => w.OwnedWindows.Count > 0, 3000), "Ctrl+P asks about scaling first");
+    var dlg = w.OwnedWindows.FirstOrDefault();
+    Check.Equal(Sv("Skriv ut", "Print"), dlg?.Title, "title");
+    var radios = dlg?.GetVisualDescendants().OfType<RadioButton>().ToList() ?? [];
+    Check.Equal(2, radios.Count, "two choices: actual size and fit to paper");
+    if (dlg != null) Shot(dlg, "25-print-options");
+    if (dlg != null) Key1(dlg, Key.Escape, PhysicalKey.Escape, null);
+    Check.That(WaitFor(() => w.OwnedWindows.Count == 0, 2000), "Esc cancels");
+});
+
 Crash.Stop();
 Check.That(!File.Exists(Path.Combine(logs, "running")), "normal exit removes the marker");
 Console.WriteLine($"Screenshots: {outDir}");

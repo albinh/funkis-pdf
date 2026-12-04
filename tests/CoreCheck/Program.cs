@@ -230,7 +230,9 @@ if (fixtures)
         File.Delete(outFile);
         using var doc = PdfDoc.Load(plan);
         var sw = Stopwatch.StartNew();
-        Check.Equal(TestPdf.PlanPages, Printing.Print(job, doc, "plan.pdf", outFile), "print: all pages sent");
+        var pr = Printing.Print(job, doc, "plan.pdf", PrintScaling.ActualSize, outFile);
+        Check.Equal(TestPdf.PlanPages, pr.Pages, "print: all pages sent");
+        Check.That(pr.MinScale == 1 && pr.MaxScale == 1, "print: actual size is 100 %");
         Console.WriteLine($"  printed in {sw.ElapsedMilliseconds} ms");
         // The spooler writes the file after the job is handed over.
         PdfDoc? printed = null;
@@ -260,6 +262,27 @@ if (fixtures)
                             $"print: page {i + 1} printed to scale", $"{ia} -> {ip}");
                     }
                 }
+            }
+        File.Delete(outFile);
+
+        // Fit to paper: A3 pages shrunk onto the default paper (A4 or Letter), the whole frame on the sheet.
+        using var job2 = Printing.ForPrinter(printer, [0])!;
+        var pr2 = Printing.Print(job2, doc, "plan.pdf", PrintScaling.Fit, outFile);
+        Check.That(pr2.Pages == 1 && pr2.MinScale is > 0.5 and < 0.9, $"print, fit to paper: A3 shrunk ({pr2.MinScale:0.00})");
+        PdfDoc? fitted = null;
+        for (int i = 0; i < 120 && fitted == null; i++)
+        {
+            try { fitted = PdfDoc.Load(DocumentSession.ReadShared(outFile)); }
+            catch (Exception ex) when (ex is IOException or PdfException) { Thread.Sleep(250); }
+        }
+        Check.That(fitted != null, "print, fit to paper: output file written");
+        if (fitted != null)
+            using (fitted)
+            {
+                var box = InkBox(fitted, 0); var sheet = fitted.PageSizes[0];
+                // The frame is 20 pt in on the A3 page: all four sides must be on the sheet, none cut.
+                Check.That(box.X > 5 && box.Y > 5 && box.Right < sheet.Width - 5 && box.Bottom < sheet.Height - 5 && box.Width > sheet.Width * 0.8,
+                    "print, fit to paper: the whole page is on the sheet", $"{box} on {sheet}");
             }
         File.Delete(outFile);
     }
