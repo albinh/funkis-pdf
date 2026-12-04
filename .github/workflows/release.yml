@@ -87,6 +87,9 @@ jobs:
           New-Item -ItemType Directory release | Out-Null
           Copy-Item "installer\Output\FunkisPDF-$env:VERSION-setup.exe" release\
           Copy-Item publish\portable\FunkisPDF.exe "release\FunkisPDF-$env:VERSION-portable.exe"
+          # Also under fixed names: funkispdf.se links to releases/latest/download/FunkisPDF-setup.exe.
+          Copy-Item "release\FunkisPDF-$env:VERSION-setup.exe" release\FunkisPDF-setup.exe
+          Copy-Item "release\FunkisPDF-$env:VERSION-portable.exe" release\FunkisPDF-portable.exe
           Get-ChildItem release\*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content release\SHA256SUMS.txt
           Get-Content release\SHA256SUMS.txt
 
