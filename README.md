@@ -8,8 +8,8 @@ A fast, uncluttered PDF reader for drawings – for everyone who reads them: arc
 
 ## Features
 
-- **Doesn't lock the file** while you look at it. It reloads by itself when the file changes on disk (e.g. a new export from Revit).
-- **Page changes are saved directly.** For each change the file is locked, checked, written and released – in a few hundredths of a second. If the file is open in another program, or has changed from outside, nothing is changed at all. Undo writes back; "Restore original" in the status bar gives exactly the original file. Before the first change a copy is put in `%LOCALAPPDATA%\FunkisPdf\Backup` (cleared after 30 days). Bookmarks and forms are kept.
+- **Doesn't lock the file** while you look at it. It reloads by itself when the file changes on disk (e.g. a new export from Revit). Measurements, sketches and scales follow their page by its content, not its page number: they stay on pages that are unchanged (even if moved), and are removed from pages that changed or disappeared, so they never end up on a different drawing.
+- **Page changes are saved directly.** For each change the file is locked and checked, the new version is written in full to a temporary file next to it, and that file then replaces the original in one step – so a crash or a lost network drive never leaves a half-written PDF. If the file is open in another program, or has changed from outside, nothing is changed at all. Undo writes back; "Restore original" in the status bar gives exactly the original file. Before the first change a copy is put in `%LOCALAPPDATA%\FunkisPdf\Backup` (cleared after 30 days); if that copy can't be made, the change is not made either. Bookmarks and forms are kept.
 - **Pages**: drag in the page panel to move, Delete to remove (with the page panel focused), right-click for more.
 - **Measuring**: length (with chained dimensions), area, scale and calibration. The scale is guessed from the title block. Snaps to endpoints, intersections, midpoints, perpendicular and on-line.
 - **Sketching**: pen and text on top of the drawing (in the toolbar; in full screen in a bar that drops down at the top edge). Shown in the reader only – never saved to the file.
@@ -17,6 +17,7 @@ A fast, uncluttered PDF reader for drawings – for everyone who reads them: arc
 - **Text search** (Ctrl+F): hits are highlighted on the pages, Enter/Shift+Enter (or F3) steps through them. Finds text stored as text in the PDF, not text exported as lines.
 - **One process, one window per file.** A PDF opened while the program runs (e.g. a double-click in Explorer) is handed to the running program in under 0.1 s, and a file that is already open is brought forward in its window.
 - **Other files in the folder**: "Choose another PDF in the same folder" in the toolbar lists every PDF in the folder with a preview of its first page, page count and when it changed. Type to filter, arrows and Enter to open. ← → (or the arrows that appear when the mouse is at the edge of the drawing) go straight to the previous/next file.
+- **Printing** (Ctrl+P or the printer button): the Windows print dialog. A page that fits on the paper is printed at 100 %, so an A3 drawing on A3 keeps its scale; larger pages are shrunk to fit. Portrait/landscape follows each page. Measurements and sketches are not printed.
 - **Full screen** for meetings: arrows, space or the mouse wheel turn whole pages.
 
 ## Keyboard shortcuts
@@ -24,6 +25,7 @@ A fast, uncluttered PDF reader for drawings – for everyone who reads them: arc
 | | |
 |---|---|
 | Ctrl+O / Ctrl+Shift+S | Open / Save a copy as |
+| Ctrl+P | Print |
 | Ctrl+W | Close the window |
 | Ctrl+C | Copy an image of the view (with measurements and sketches) |
 | Ctrl+F, Enter / Shift+Enter, F3 | Search the text, next / previous hit |
@@ -84,7 +86,7 @@ dotnet run --project tests/Screens -c Release                      # language fo
 FUNKIS_LANG=sv dotnet run --project tests/Screens -c Release -- artifacts/screens-sv
 ```
 
-- `tests/CoreCheck` – the core without UI: reading, rendering, scale guessing, snapping, text search, direct saving, backup, locking, undo, changed on disk, rotation, crash log. With your own files as arguments (`CoreCheck a.pdf b.pdf`) the general checks run on them – **the test writes to the files, run it on copies only.**
+- `tests/CoreCheck` – the core without UI: reading, rendering, scale guessing, snapping, text search, direct saving (via a temporary file), backup (unique names; no backup = no change), locking, undo, changed on disk, rotation, measurements following their page by content, printing (through "Microsoft Print to PDF" where it exists), crash log. With your own files as arguments (`CoreCheck a.pdf b.pdf`) the general checks run on them – **the test writes to the files, run it on copies only.**
 - `tests/Screens` – runs the real window headless, with simulated mouse and keyboard: scale prompt, measuring with snapping, moving/rotating pages, toast texts, undo, reload, folder browsing and the file list, full screen, sketching, search, copy/save image, error handling and About. Saves screenshots in `artifacts/screens-<language>/`.
 - `tests/Stress` – does everything the program does with a file (open, render, text, scale guess, snapping, search, page edit and undo on a copy) on every PDF in one or more folders. Each file runs in its own process, so a crash inside PDFium only stops that file. The report (`artifacts/stress/report.txt`) sorts the files into crash, hang, error, wrong result, slow, refused with a message, and ok. Known problems that can't be fixed in Funkis PDF are listed in [`tests/Stress/known-problems.txt`](tests/Stress/known-problems.txt).
 

@@ -25,7 +25,7 @@ public sealed partial class MainWindow : Window
     DocumentSession? _s;
 
     // Toolbar and status bar (rebuilt when the theme changes)
-    ToolButton _btnSidebar = null!, _btnUndo = null!, _btnRedo = null!, _btnRotate = null!;
+    ToolButton _btnSidebar = null!, _btnUndo = null!, _btnRedo = null!, _btnRotate = null!, _btnPrint = null!;
     readonly Dictionary<Tool, ToolButton> _toolBtns = new();
     TextBlock _zoomText = null!, _folderPos = null!;
     (string Dir, List<string> Files, DateTime Read)? _folderCache;
@@ -158,6 +158,8 @@ public sealed partial class MainWindow : Window
         _btnSidebar.Click += ToggleSidebar;
         var btnOpen = new ToolButton(Icons.Open, L.T("Open (Ctrl+O)"));
         btnOpen.Click += () => Crash.Fire(OpenDialog());
+        _btnPrint = new ToolButton(Icons.Print, L.T("Print (Ctrl+P)\nA page that fits on the paper is printed at 100 %, so the scale is kept. Larger pages are shrunk to fit."));
+        _btnPrint.Click += () => Crash.Fire(Print());
         _btnUndo = new ToolButton(Icons.Undo, L.T("Undo (Ctrl+Z)"));
         _btnUndo.Click += () => Crash.Fire(Undo());
         _btnRedo = new ToolButton(Icons.Redo, L.T("Redo (Ctrl+Y)"));
@@ -169,6 +171,7 @@ public sealed partial class MainWindow : Window
         left.Children.Add(_btnSidebar);
         left.Children.Add(Sep());
         left.Children.Add(btnOpen);
+        left.Children.Add(_btnPrint);
         left.Children.Add(_btnUndo);
         left.Children.Add(_btnRedo);
         _btnRotate = new ToolButton(Icons.RotateCw, L.T("Rotate page clockwise (Ctrl+R)\nCtrl+Shift+R rotates counter-clockwise. Applies to the pages selected in the page panel."));
@@ -624,6 +627,53 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Copies an image of the view (with measurements and sketches) and offers to save it in Screenshots.</summary>
+    bool _printing;
+
+    /// <summary>
+    /// The Windows print dialog, then the pages as they are shown (the file on disk, which always matches).
+    /// Measurements and sketches are not printed. Runs in the background; the window stays usable.
+    /// </summary>
+    async Task Print()
+    {
+        if (_s == null || _printing) return;
+        var s = _s;
+        Crash.Note("print");
+        var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        Printing.Job? job;
+        try { job = Printing.ShowDialog(hwnd, s.PageCount, _canvas.CurrentPage); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            await MessageDialog.Show(this, L.T("Could not print"), ex.Message, ["OK"]);
+            return;
+        }
+        if (job == null || job.Pages.Count == 0) { job?.Dispose(); return; }
+
+        _printing = true;
+        var bytes = s.DiskBytes;
+        var title = Path.GetFileName(s.Path);
+        Flash(job.Pages.Count == 1 ? L.T("Printing 1 page…") : L.F("Printing {0} pages…", job.Pages.Count));
+        try
+        {
+            // A document of its own, so switching file while printing doesn't matter.
+            int n = await Task.Run(() =>
+            {
+                using var doc = PdfDoc.Load(bytes);
+                return Printing.Print(job, doc, title);
+            });
+            Flash(n == 1 ? L.F("1 page sent to {0}.", job.PrinterName) : L.F("{0} pages sent to {1}.", n, job.PrinterName));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PdfException)
+        {
+            Log("print: " + ex.Message);
+            await MessageDialog.Show(this, L.T("Could not print"), ex.Message, ["OK"]);
+        }
+        finally
+        {
+            job.Dispose();
+            _printing = false;
+        }
+    }
+
     async Task CopyImage()
     {
         Crash.Note("copy image");
@@ -815,6 +865,7 @@ public sealed partial class MainWindow : Window
         _btnUndo.IsEnabled = has && _s!.CanUndo;
         _btnRedo.IsEnabled = has && _s!.CanRedo;
         _btnRotate.IsEnabled = has;
+        _btnPrint.IsEnabled = has;
         foreach (var (t, b) in _toolBtns) { b.IsEnabled = has; b.IsChecked = has && _canvas.Tool == t; }
         _sketchBar.IsVisible = has && _presenting;
         UpdateSketchBar();
@@ -1151,11 +1202,13 @@ public sealed partial class MainWindow : Window
         catch (PdfException) { RetryReload(); return; } // probably not finished writing yet
 
         _reloadAttempts = 0;
+        await Task.Run(() => fresh.PrepareInherit(s));
         if (!ReferenceEquals(_s, s)) { fresh.Dispose(); return; }
-        fresh.InheritFrom(s, s.IsDirty ? s.Order : null);
+        int dropped = fresh.InheritFrom(s, s.IsDirty ? s.Order : null);
         SetSession(fresh, keepView: true);
-        Flash(L.T("The file has changed – showing the latest version."));
-        await Task.CompletedTask;
+        Flash(dropped > 0
+            ? L.T("The file has changed – showing the latest version. Measurements and sketches on pages that changed were removed.")
+            : L.T("The file has changed – showing the latest version."));
     }
 
     void RetryReload()
@@ -1207,9 +1260,13 @@ public sealed partial class MainWindow : Window
         if (_s == null) return;
         try
         {
-            var fresh = DocumentSession.Open(_s.Path);
-            fresh.InheritFrom(_s, _s.IsDirty ? _s.Order : null);
+            var s = _s;
+            var fresh = DocumentSession.Open(s.Path);
+            await Task.Run(() => fresh.PrepareInherit(s));
+            if (!ReferenceEquals(_s, s)) { fresh.Dispose(); return; }
+            int dropped = fresh.InheritFrom(s, s.IsDirty ? s.Order : null);
             SetSession(fresh, keepView: true);
+            if (dropped > 0) Flash(L.T("Measurements and sketches on pages that changed were removed."));
         }
         catch (Exception ex) when (ex is IOException or PdfException or UnauthorizedAccessException)
         {
@@ -1241,7 +1298,9 @@ public sealed partial class MainWindow : Window
             var oldOrder = _s.Order.ToList();
             var bytes = _s.SaveAs(path);
             var fresh = DocumentSession.FromBytes(path, bytes);
-            fresh.InheritFrom(_s, oldOrder);
+            var s = _s;
+            await Task.Run(() => fresh.PrepareInherit(s));
+            fresh.InheritFrom(s, oldOrder);
             SetSession(fresh, keepView: true);
             Flash(L.F("Saved as {0}.", Path.GetFileName(path)));
             return true;
@@ -1505,6 +1564,7 @@ public sealed partial class MainWindow : Window
             switch (e.Key)
             {
                 case Key.O: Crash.Fire(OpenDialog()); break;
+                case Key.P: Crash.Fire(Print()); break;
                 case Key.F: OpenSearch(); break;
                 case Key.C when !shift: Crash.Fire(CopyImage()); break;
                 case Key.S when shift: Crash.Fire(SaveAs()); break;

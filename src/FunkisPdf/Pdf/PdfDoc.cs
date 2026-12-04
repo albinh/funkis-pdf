@@ -141,6 +141,55 @@ public sealed unsafe class PdfDoc : IDisposable
         return buf;
     }
 
+    /// <summary>
+    /// A fingerprint of what is on the page: size, rotation, the text, and the type and position of every
+    /// object on it. Two pages with the same fingerprint show the same thing. Used to follow pages when the
+    /// file is changed by another program, so measurements never end up on a different drawing.
+    /// Only comparable within this process.
+    /// </summary>
+    public int PageFingerprint(int page)
+    {
+        lock (Sync)
+        {
+            var h = new HashCode();
+            if (_doc == IntPtr.Zero) return 0;
+            var p = TryGetPage(page);
+            if (p == IntPtr.Zero) return -1;
+            h.Add(Math.Round(PageSizes[page].Width, 2));
+            h.Add(Math.Round(PageSizes[page].Height, 2));
+            h.Add(FPDFPage_GetRotation(p));
+            int n = FPDFPage_CountObjects(p);
+            h.Add(n);
+            for (int i = 0; i < n; i++)
+            {
+                var o = FPDFPage_GetObject(p, i);
+                h.Add(FPDFPageObj_GetType(o));
+                float l, b, r, t;
+                if (FPDFPageObj_GetBounds(o, &l, &b, &r, &t) != 0)
+                {
+                    h.Add(MathF.Round(l, 2)); h.Add(MathF.Round(b, 2));
+                    h.Add(MathF.Round(r, 2)); h.Add(MathF.Round(t, 2));
+                }
+            }
+            var tp = FPDFText_LoadPage(p);
+            if (tp != IntPtr.Zero)
+            {
+                try
+                {
+                    int c = FPDFText_CountChars(tp);
+                    if (c > 0)
+                    {
+                        var buf = new ushort[c + 1];
+                        fixed (ushort* bp = buf) FPDFText_GetText(tp, 0, c, bp);
+                        h.Add(new string(MemoryMarshal.Cast<ushort, char>(buf.AsSpan(0, c))));
+                    }
+                }
+                finally { FPDFText_ClosePage(tp); }
+            }
+            return h.ToHashCode();
+        }
+    }
+
     /// <summary>The page's text and each character's position, normalised 0..1 in display orientation (0,0 = top left).</summary>
     public (string Text, float[] X, float[] Y) GetPageText(int page)
     {

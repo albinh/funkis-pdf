@@ -63,6 +63,7 @@ public static class Icons
     public const string Close = "M6 6l12 12 M18 6 6 18";
     public const string Up = "M6 15l6-6 6 6";
     public const string Down = "M6 9l6 6 6-6";
+    public const string Print = "M6 9V3h12v6 M6 18H3V9h18v9h-3 M6 14h12v7H6Z";
     public const string Camera = "M3 8h4l2-3h6l2 3h4v12H3Z M12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z";
     public const string Search = "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z M15.5 15.5 20 20";
     public const string Prev = "M15 6l-6 6 6 6";

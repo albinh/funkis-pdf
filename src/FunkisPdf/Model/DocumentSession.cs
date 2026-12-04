@@ -117,15 +117,19 @@ public sealed class DocumentSession : IDisposable
 
     /// <summary>
     /// Lock the file, check that it is as we last saw it, write the new state and release the lock.
-    /// If anything fails, both the file and the view are restored.
+    /// The new version is written in full to a temporary file next to the original, which then replaces the
+    /// original in one step – so the original is never half-written, even if the program or the disk goes away
+    /// in the middle. If anything fails, both the file and the view are left as they were.
     /// </summary>
     CommitResult Commit(EditState next)
     {
         LastError = null;
         FileStream fs;
-        try { fs = new FileStream(Path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read); }
+        // FileShare.Delete lets us replace the file while we hold it; nobody else can write to it meanwhile.
+        try { fs = new FileStream(Path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LastError = ex.Message; return CommitResult.CouldNotLock; }
 
+        string? tmp = null;
         using (fs)
         {
             try
@@ -143,18 +147,29 @@ public sealed class DocumentSession : IDisposable
             try { bytes = IsDirty ? Doc.SaveEdited(Order, Rotation) : Bytes; }
             catch (Exception ex) { LastError = ex.Message; Apply(prev); Changed?.Invoke(); return CommitResult.Failed; }
 
-            Backup();
+            // No change to the file without a copy of the original to go back to.
+            if (!Backup(out var backupError))
+            {
+                LastError = L.F("Could not make a backup copy of the original, so the file was not changed. ({0})", backupError);
+                Apply(prev);
+                Changed?.Invoke();
+                return CommitResult.Failed;
+            }
             try
             {
-                fs.Position = 0;
-                fs.SetLength(0);
-                fs.Write(bytes);
-                fs.Flush(true);
+                tmp = TempPathNextTo(Path);
+                using (var t = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    t.Write(bytes);
+                    t.Flush(true);
+                }
+                ReplaceWith(tmp, Path);
+                tmp = null;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 LastError = ex.Message;
-                try { fs.Position = 0; fs.SetLength(0); fs.Write(DiskBytes); fs.Flush(true); } catch { /* the backup is there */ }
+                if (tmp != null) try { File.Delete(tmp); } catch { }
                 Apply(prev);
                 Changed?.Invoke();
                 return CommitResult.Failed;
@@ -163,6 +178,24 @@ public sealed class DocumentSession : IDisposable
         }
         Changed?.Invoke();
         return CommitResult.Ok;
+    }
+
+    /// <summary>A new, hidden-ish temporary file name in the same folder (so the replace is a rename, not a copy).</summary>
+    static string TempPathNextTo(string path) =>
+        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,
+            $"~{System.IO.Path.GetFileName(path)}.{Guid.NewGuid().ToString("N")[..8]}.funkis-tmp");
+
+    /// <summary>
+    /// Puts the finished temporary file in place of the original. File.Replace keeps the original's creation
+    /// time, attributes and permissions; some network drives don't support it, so fall back to a plain move.
+    /// </summary>
+    static void ReplaceWith(string tmp, string path)
+    {
+        try { File.Replace(tmp, path, null, ignoreMetadataErrors: true); }
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException && File.Exists(tmp))
+        {
+            File.Move(tmp, path, overwrite: true);
+        }
     }
 
     void Apply(EditState s)
@@ -175,6 +208,7 @@ public sealed class DocumentSession : IDisposable
             var oldSize = Doc.PageSizes[p];
             Doc.SetExtraRotation(p, s.Rotation[p]);
             RotateMeasurements(p, delta, oldSize);
+            _fingerprints.Remove(p);
             rotated.Add(p);
         }
         Order = s.Order;
@@ -186,21 +220,45 @@ public sealed class DocumentSession : IDisposable
     public static string BackupDir => Environment.GetEnvironmentVariable("FUNKIS_BACKUPDIR") is { Length: > 0 } env ? env
         : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FunkisPdf", "Backup");
 
-    /// <summary>Before the first edit: save the original in the backup folder. Removes backups older than 30 days.</summary>
-    void Backup()
+    /// <summary>
+    /// Before the first edit: save the original in the backup folder. Returns false (and the edit is not made)
+    /// if that fails. A backup is never overwritten: files with the same name from different folders, edited in
+    /// the same second, get " (2)", " (3)" … Removes backups older than 30 days.
+    /// </summary>
+    bool Backup(out string? error)
     {
-        if (BackupPath != null) return;
+        error = null;
+        if (BackupPath != null && File.Exists(BackupPath)) return true;
         try
         {
             Directory.CreateDirectory(BackupDir);
             foreach (var f in Directory.EnumerateFiles(BackupDir))
                 if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-30)) try { File.Delete(f); } catch { }
-            var name = $"{DateTime.Now:yyyy-MM-dd HHmmss} {System.IO.Path.GetFileName(Path)}";
-            var dest = System.IO.Path.Combine(BackupDir, name);
-            File.WriteAllBytes(dest, Bytes);
-            BackupPath = dest;
+
+            var stem = $"{DateTime.Now:yyyy-MM-dd HHmmss} {System.IO.Path.GetFileNameWithoutExtension(Path)}";
+            var ext = System.IO.Path.GetExtension(Path);
+            for (int n = 1; n < 1000; n++)
+            {
+                var dest = System.IO.Path.Combine(BackupDir, n == 1 ? stem + ext : $"{stem} ({n}){ext}");
+                FileStream b;
+                try { b = new FileStream(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None); }
+                catch (IOException) when (File.Exists(dest)) { continue; }
+                try
+                {
+                    using (b) { b.Write(Bytes); b.Flush(true); }
+                }
+                catch { try { File.Delete(dest); } catch { } throw; }
+                BackupPath = dest;
+                return true;
+            }
+            error = "no free file name";
+            return false;
         }
-        catch { /* en misslyckad säkerhetskopia ska inte stoppa ändringen */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     /// <summary>Measurement points are in the page's display coordinates – turn them with the page.</summary>
@@ -228,22 +286,56 @@ public sealed class DocumentSession : IDisposable
         return bytes;
     }
 
-    /// <summary>Keep scales and measurements from an earlier session of the same file (if the page count is the same).</summary>
-    public void InheritFrom(DocumentSession old, IReadOnlyList<int>? oldOrderAtSave = null)
+    readonly Dictionary<int, int> _fingerprints = new();
+
+    /// <summary>What is on a source page as it is shown now (see <see cref="PdfDoc.PageFingerprint"/>), cached.</summary>
+    int Fingerprint(int page)
     {
-        if (oldOrderAtSave != null)
+        if (!_fingerprints.TryGetValue(page, out var f)) _fingerprints[page] = f = Doc.PageFingerprint(page);
+        return f;
+    }
+
+    IEnumerable<int> PagesWithData => Scales.Keys.Concat(Measurements.Select(m => m.Page)).Distinct();
+
+    /// <summary>Works out the page fingerprints <see cref="InheritFrom"/> needs. Slow for big drawings, so call it off the UI thread.</summary>
+    public void PrepareInherit(DocumentSession old)
+    {
+        var pages = old.PagesWithData.ToList();
+        if (pages.Count == 0) return;
+        foreach (var p in pages) old.Fingerprint(p);
+        for (int i = 0; i < Doc.PageCount; i++) Fingerprint(i);
+    }
+
+    /// <summary>
+    /// Keep scales, measurements and sketches from an earlier session of the same file. A page number only
+    /// says where a page is, not what is on it, so each page is followed by its content: what was on a page
+    /// that is still there unchanged (even if moved) is kept; what was on a page that changed or disappeared
+    /// is dropped rather than shown on a different drawing. <paramref name="oldOrderAtSave"/> is where each old
+    /// page was expected to end up (after our own page edits); it only decides between identical pages.
+    /// Returns how many measurements, sketches and scales were dropped.
+    /// </summary>
+    public int InheritFrom(DocumentSession old, IReadOnlyList<int>? oldOrderAtSave = null)
+    {
+        var expected = new Dictionary<int, int>();
+        if (oldOrderAtSave != null) for (int i = 0; i < oldOrderAtSave.Count; i++) expected[oldOrderAtSave[i]] = i;
+        else for (int i = 0; i < old.Doc.PageCount; i++) expected[i] = i;
+
+        var map = new Dictionary<int, int>();
+        foreach (var k in old.PagesWithData)
         {
-            // After saving: old source page -> new position.
-            var map = new Dictionary<int, int>();
-            for (int i = 0; i < oldOrderAtSave.Count; i++) map[oldOrderAtSave[i]] = i;
-            foreach (var (k, v) in old.Scales) if (map.TryGetValue(k, out var n) && n < Doc.PageCount) Scales[n] = v;
-            foreach (var m in old.Measurements) if (map.TryGetValue(m.Page, out var n) && n < Doc.PageCount) { m.Page = n; Measurements.Add(m); }
+            int fp = old.Fingerprint(k);
+            if (fp == -1) continue; // a page PDFium can't read – nothing to recognise it by
+            var candidates = Enumerable.Range(0, Doc.PageCount).Where(i => Fingerprint(i) == fp).ToList();
+            if (expected.TryGetValue(k, out var e) && candidates.Contains(e)) map[k] = e;
+            else if (candidates.Count == 1) map[k] = candidates[0];
         }
-        else if (old.Doc.PageCount == Doc.PageCount)
-        {
-            foreach (var (k, v) in old.Scales) Scales[k] = v;
-            Measurements.AddRange(old.Measurements);
-        }
+
+        int dropped = 0;
+        foreach (var (k, v) in old.Scales)
+            if (map.TryGetValue(k, out var n)) Scales[n] = v; else dropped++;
+        foreach (var m in old.Measurements)
+            if (map.TryGetValue(m.Page, out var n)) { m.Page = n; Measurements.Add(m); } else dropped++;
+        return dropped;
     }
 
     public void Dispose()

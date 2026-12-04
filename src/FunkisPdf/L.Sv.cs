@@ -165,5 +165,17 @@ public static partial class L
         ["Source code and more: funkispdf.se"] = "Källkod och mer: funkispdf.se",
         ["Licences"] = "Licenser",
         ["{0} (beta)"] = "{0} (beta)",
+        ["Could not make a backup copy of the original, so the file was not changed. ({0})"] = "Det gick inte att göra en säkerhetskopia av originalet, så filen ändrades inte. ({0})",
+        ["The file has changed – showing the latest version. Measurements and sketches on pages that changed were removed."] = "Filen har ändrats – den senaste versionen visas. Mått och skisser på sidor som ändrats togs bort.",
+        ["Measurements and sketches on pages that changed were removed."] = "Mått och skisser på sidor som ändrats togs bort.",
+        ["Print (Ctrl+P)\nA page that fits on the paper is printed at 100 %, so the scale is kept. Larger pages are shrunk to fit."] = "Skriv ut (Ctrl+P)\nEn sida som får plats på papperet skrivs ut i 100 %, så skalan behålls. Större sidor förminskas så att de får plats.",
+        ["Could not print"] = "Det gick inte att skriva ut",
+        ["Printing 1 page…"] = "Skriver ut 1 sida…",
+        ["Printing {0} pages…"] = "Skriver ut {0} sidor…",
+        ["1 page sent to {0}."] = "1 sida skickad till {0}.",
+        ["{0} pages sent to {1}."] = "{0} sidor skickade till {1}.",
+        ["The printer could not be opened."] = "Skrivaren gick inte att öppna.",
+        ["The printer reported no paper size."] = "Skrivaren angav ingen pappersstorlek.",
+        ["The printer did not accept the page."] = "Skrivaren tog inte emot sidan.",
     };
 }

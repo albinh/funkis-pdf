@@ -131,6 +131,140 @@ foreach (var path in files)
     }
 }
 
+if (fixtures)
+{
+    Check.Section("safe saving and backups");
+    var root = Path.Combine(Path.GetTempPath(), "funkis-safe-" + Environment.ProcessId);
+    if (Directory.Exists(root)) Directory.Delete(root, true);
+    var plan = TestPdf.PlanBytes();
+    var a = Path.Combine(root, "a", "plan.pdf");
+    var b = Path.Combine(root, "b", "plan.pdf");
+    foreach (var f in new[] { a, b }) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, plan); }
+    var created = File.GetCreationTimeUtc(a);
+
+    // Same file name in two folders, edited within the same second: two backups, neither overwritten.
+    using (var sa = DocumentSession.Open(a))
+    using (var sb = DocumentSession.Open(b))
+    {
+        Check.Equal(CommitResult.Ok, sa.RotatePages([0], 1), "edit a: saved");
+        Check.Equal(CommitResult.Ok, sb.RotatePages([1], 1), "edit b: saved");
+        Check.That(sa.BackupPath != null && sb.BackupPath != null && sa.BackupPath != sb.BackupPath, "same name, two folders: two backup files",
+            $"{sa.BackupPath} | {sb.BackupPath}");
+        Check.That(File.ReadAllBytes(sa.BackupPath!).SequenceEqual(plan) && File.ReadAllBytes(sb.BackupPath!).SequenceEqual(plan), "both backups hold the original");
+        Check.That(Directory.GetFiles(Path.GetDirectoryName(a)!).Length == 1, "no temporary file left next to the PDF");
+        Check.Equal(created, File.GetCreationTimeUtc(a), "the replaced file keeps its creation time");
+        Check.That(NotLocked(a), "not locked after the edit");
+    }
+
+    // The backup can't be made -> the file is not changed.
+    File.WriteAllBytes(b, plan);
+    var blocker = Path.Combine(root, "not-a-folder");
+    File.WriteAllText(blocker, "x");
+    var oldEnv = Environment.GetEnvironmentVariable("FUNKIS_BACKUPDIR");
+    Environment.SetEnvironmentVariable("FUNKIS_BACKUPDIR", Path.Combine(blocker, "backup"));
+    using (var s = DocumentSession.Open(b))
+    {
+        Check.Equal(CommitResult.Failed, s.RotatePages([0], 1), "no backup possible: edit refused");
+        Check.That(s.Rotation.All(x => x == 0), "no backup possible: view unchanged");
+        Check.That(File.ReadAllBytes(b).SequenceEqual(plan), "no backup possible: file untouched");
+    }
+    Environment.SetEnvironmentVariable("FUNKIS_BACKUPDIR", oldEnv);
+
+    Check.Section("measurements follow the page, not the page number");
+    static Measurement Len(int page) { var m = new Measurement(MeasureKind.Length, page); m.Points.Add(new(100, 100)); m.Points.Add(new(200, 100)); return m; }
+    byte[] Reordered(params int[] order) { using var d = PdfDoc.Load(plan); return d.SaveEdited(order, new int[TestPdf.PlanPages]); }
+
+    // Another program moves page 2 after page 3 (same page count) and then drops the last page.
+    using (var old = DocumentSession.FromBytes(b, plan))
+    {
+        old.Measurements.Add(Len(1)); old.Measurements.Add(Len(2)); old.Measurements.Add(Len(3));
+        old.Scales[1] = 1.0; old.Scales[3] = 2.0;
+        using var fresh = DocumentSession.FromBytes(b, Reordered(0, 2, 1, 3));
+        fresh.PrepareInherit(old);
+        int dropped = fresh.InheritFrom(old);
+        Check.Equal(0, dropped, "pages swapped: nothing dropped");
+        Check.That(fresh.Measurements.Select(m => m.Page).SequenceEqual([2, 1, 3]), "pages swapped: measurements moved with their pages",
+            string.Join(",", fresh.Measurements.Select(m => m.Page)));
+        Check.That(fresh.Scales.TryGetValue(2, out var sc) && sc == 1.0 && fresh.Scales[3] == 2.0 && !fresh.Scales.ContainsKey(1), "pages swapped: scales moved with their pages");
+    }
+    using (var old = DocumentSession.FromBytes(b, plan))
+    {
+        old.Measurements.Add(Len(0)); old.Measurements.Add(Len(3));
+        using var fresh = DocumentSession.FromBytes(b, Reordered(0, 1, 2));
+        fresh.PrepareInherit(old);
+        Check.Equal(1, fresh.InheritFrom(old), "page removed: its measurement dropped");
+        Check.That(fresh.Measurements.Count == 1 && fresh.Measurements[0].Page == 0, "page removed: the others kept");
+    }
+    // A different drawing with the same page count: nothing carried over.
+    using (var old = DocumentSession.FromBytes(b, plan))
+    {
+        old.Measurements.Add(Len(0));
+        using var fresh = DocumentSession.FromBytes(b, TestPdf.OtherBytes());
+        fresh.PrepareInherit(old);
+        Check.Equal(1, fresh.InheritFrom(old), "other content: measurement dropped");
+        Check.Equal(0, fresh.Measurements.Count, "other content: nothing shown on the wrong drawing");
+    }
+    // After our own edits (moved + rotated pages), saving: everything follows.
+    using (var old = DocumentSession.Open(b))
+    {
+        old.Measurements.Add(Len(0)); old.Measurements.Add(Len(2));
+        Check.Equal(CommitResult.Ok, old.SetOrder([2, 0, 1, 3]), "own move: saved");
+        Check.Equal(CommitResult.Ok, old.RotatePages([0], 1), "own rotate: saved");
+        using var fresh = DocumentSession.Open(b);
+        fresh.PrepareInherit(old);
+        Check.Equal(0, fresh.InheritFrom(old, old.Order), "own edits: nothing dropped");
+        Check.That(fresh.Measurements.Select(m => m.Page).SequenceEqual([1, 0]), "own edits: measurements on the right pages",
+            string.Join(",", fresh.Measurements.Select(m => m.Page)));
+    }
+    Directory.Delete(root, true);
+
+    // Printing, through "Microsoft Print to PDF" to a file (skipped where that printer doesn't exist).
+    Check.Section("printing");
+    Check.Equal(Environment.Is64BitProcess ? 136 : 84, Printing.DialogStructSize, "print dialog: PRINTDLGEX has the Windows layout");
+    const string printer = "Microsoft Print to PDF";
+    using var job = OperatingSystem.IsWindows() ? Printing.ForPrinter(printer, Enumerable.Range(0, TestPdf.PlanPages)) : null;
+    if (job == null) Console.WriteLine($"  (skipped: no \"{printer}\")");
+    else
+    {
+        var outFile = Path.Combine(Path.GetTempPath(), $"funkis-print-{Environment.ProcessId}.pdf");
+        File.Delete(outFile);
+        using var doc = PdfDoc.Load(plan);
+        var sw = Stopwatch.StartNew();
+        Check.Equal(TestPdf.PlanPages, Printing.Print(job, doc, "plan.pdf", outFile), "print: all pages sent");
+        Console.WriteLine($"  printed in {sw.ElapsedMilliseconds} ms");
+        // The spooler writes the file after the job is handed over.
+        PdfDoc? printed = null;
+        for (int i = 0; i < 120 && printed == null; i++)
+        {
+            try { printed = PdfDoc.Load(DocumentSession.ReadShared(outFile)); }
+            catch (Exception ex) when (ex is IOException or PdfException) { Thread.Sleep(250); }
+        }
+        Check.That(printed != null, "print: output file written");
+        if (printed != null)
+            using (printed)
+            {
+                Check.Equal(TestPdf.PlanPages, printed.PageCount, "print: page count");
+                for (int i = 0; i < printed.PageCount; i++)
+                {
+                    var src = doc.PageSizes[i]; var dst = printed.PageSizes[i];
+                    Check.That(src.Width > src.Height == dst.Width > dst.Height, $"print: page {i + 1} on paper turned the same way",
+                        $"{src.Width:0}x{src.Height:0} -> {dst.Width:0}x{dst.Height:0}");
+                    var px = printed.Render(i, 0.5, 0, 0, (int)(dst.Width * 0.5), (int)(dst.Height * 0.5))!;
+                    int ink = 0; for (int k = 0; k < px.Length; k += 4) if (px[k] < 128) ink++;
+                    Check.That(ink > 50, $"print: page {i + 1} has the drawing on it ({ink} dark pixels)");
+                    // Fits on the paper -> printed at 100 %: what is drawn sits at the same place, in the same size.
+                    if (Math.Abs(src.Width - dst.Width) < 3 && Math.Abs(src.Height - dst.Height) < 3)
+                    {
+                        var ia = InkBox(doc, i); var ip = InkBox(printed, i);
+                        Check.That(Math.Abs(ia.X - ip.X) < 2.5 && Math.Abs(ia.Y - ip.Y) < 2.5 && Math.Abs(ia.Width - ip.Width) < 2.5 && Math.Abs(ia.Height - ip.Height) < 2.5,
+                            $"print: page {i + 1} printed to scale", $"{ia} -> {ip}");
+                    }
+                }
+            }
+        File.Delete(outFile);
+    }
+}
+
 // Crash log: breadcrumbs, reports, and noticing a session that ended without shutting down.
 {
     Check.Section("crash log");
@@ -180,6 +314,18 @@ foreach (var path in files)
 }
 
 return Check.Finish();
+
+/// <summary>The box around everything dark on a page, in points.</summary>
+static Avalonia.Rect InkBox(PdfDoc d, int page)
+{
+    int w = (int)d.PageSizes[page].Width, h = (int)d.PageSizes[page].Height;
+    var px = d.Render(page, 1, 0, 0, w, h)!;
+    int x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            if (px[(y * w + x) * 4] < 128) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+    return x1 < 0 ? default : new Avalonia.Rect(x0, y0, x1 - x0, y1 - y0);
+}
 
 static bool NotLocked(string path)
 {

@@ -63,6 +63,7 @@ internal static unsafe partial class Native
     [LibraryImport(Lib)] public static partial IntPtr FPDFPage_GetObject(IntPtr page, int index);
     [LibraryImport(Lib)] public static partial int FPDFPageObj_GetType(IntPtr obj);
     [LibraryImport(Lib)] public static partial int FPDFPageObj_GetMatrix(IntPtr obj, FS_MATRIX* matrix);
+    [LibraryImport(Lib)] public static partial int FPDFPageObj_GetBounds(IntPtr obj, float* left, float* bottom, float* right, float* top);
     [LibraryImport(Lib)] public static partial int FPDFPath_CountSegments(IntPtr path);
     [LibraryImport(Lib)] public static partial IntPtr FPDFPath_GetPathSegment(IntPtr path, int index);
     [LibraryImport(Lib)] public static partial int FPDFPathSegment_GetPoint(IntPtr segment, float* x, float* y);
