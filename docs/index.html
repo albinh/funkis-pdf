@@ -6,76 +6,9 @@
 <title>Funkis PDF – en snabb, avskalad PDF-läsare för ritningar</title>
 <meta name="description" content="Gratis PDF-läsare för ritningar: mät med fästning och skala, flytta och rotera sidor direkt i filen, skissa, sök och bläddra i mappen. Öppen källkod (GPLv3).">
 <link rel="icon" href="img/favicon.png">
-<style>
-  :root {
-    --slate: #23303f; --orange: #d85a30; --paper: #f3f2ee; --line: #e2e0da;
-    --text: #1f1f1e; --muted: #5f5e5a; --accent: #2f6fd6;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0; color: var(--text); background: #fff;
-    font: 17px/1.6 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  }
-  a { color: var(--accent); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-
-  header { border-bottom: 1px solid var(--line); }
-  header .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
-  header img { width: 32px; height: 32px; }
-  header .name { font-weight: 650; font-size: 18px; }
-  header nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
-  header nav a { color: var(--muted); text-decoration: none; }
-  header nav a:hover { color: var(--text); }
-
-  .hero { padding: 72px 0 40px; text-align: center; }
-  .hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 18px; }
-  .hero p { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
-  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .btn {
-    display: inline-block; padding: 13px 24px; border-radius: 10px; font-weight: 600; text-decoration: none;
-    border: 1px solid var(--line); color: var(--text); background: #fff;
-  }
-  .btn.primary { background: var(--slate); border-color: var(--slate); color: #fff; }
-  .btn.primary:hover { background: #2f3f52; }
-  .btn:not(.primary):hover { background: var(--paper); }
-  .small { font-size: 14px; color: var(--muted); margin-top: 14px; }
-
-  .shot { margin: 40px auto 0; max-width: 1080px; }
-  .shot img {
-    width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line);
-    box-shadow: 0 20px 60px rgba(35, 48, 63, 0.18);
-  }
-
-  section { padding: 80px 0; }
-  section.paper { background: var(--paper); }
-  h2 { font-size: 32px; letter-spacing: -0.01em; margin: 0 0 12px; }
-  .lead { color: var(--muted); max-width: 680px; margin: 0 0 40px; }
-
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px 36px; }
-  .feature h3 { font-size: 18px; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
-  .feature h3::before { content: ""; width: 18px; height: 4px; background: var(--orange); border-radius: 2px; flex: none; }
-  .feature p { margin: 0; color: var(--muted); }
-
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 8px; }
-  .pair figure { margin: 0; }
-  .pair img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: block; }
-  .pair figcaption { font-size: 15px; color: var(--muted); margin-top: 10px; }
-
-  .free { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: start; }
-  .free ul { margin: 0; padding-left: 20px; color: var(--muted); }
-  .free li { margin-bottom: 8px; }
-
-  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
-  footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; }
-  footer a { color: var(--muted); }
-
-  @media (max-width: 760px) {
-    header nav { display: none; }
-    .pair, .free { grid-template-columns: 1fr; }
-    .hero { padding-top: 48px; }
-  }
-</style>
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="sv" href="https://funkispdf.se/">
+<link rel="alternate" hreflang="en" href="https://funkispdf.se/en/">
 </head>
 <body>
 
@@ -87,6 +20,7 @@
       <a href="#funktioner">Funktioner</a>
       <a href="#fri">Fri programvara</a>
       <a href="https://github.com/albinh/funkis-pdf">GitHub</a>
+      <a href="en/" hreflang="en" lang="en" class="lang">English</a>
     </nav>
   </div>
 </header>
