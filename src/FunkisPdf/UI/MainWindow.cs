@@ -158,7 +158,7 @@ public sealed partial class MainWindow : Window
         _btnSidebar.Click += ToggleSidebar;
         var btnOpen = new ToolButton(Icons.Open, L.T("Open (Ctrl+O)"));
         btnOpen.Click += () => Crash.Fire(OpenDialog());
-        _btnPrint = new ToolButton(Icons.Print, L.T("Print (Ctrl+P)\nChoose actual size (keeps the scale) or fit to paper, then printer and paper."));
+        _btnPrint = new ToolButton(Icons.Print, L.T("Print (Ctrl+P)\nPrints at 100 %, so drawings keep their scale. If a page is larger than the paper, you are asked whether to shrink it."));
         _btnPrint.Click += () => Crash.Fire(Print());
         _btnUndo = new ToolButton(Icons.Undo, L.T("Undo (Ctrl+Z)"));
         _btnUndo.Click += () => Crash.Fire(Undo());
@@ -630,9 +630,9 @@ public sealed partial class MainWindow : Window
     bool _printing;
 
     /// <summary>
-    /// First 100 % or fit to paper (our own small dialog), then the Windows print dialog, then the pages as they
-    /// are shown (the file on disk, which always matches). Measurements and sketches are not printed.
-    /// Printing runs in the background; the window stays usable.
+    /// The Windows print dialog, then the pages as they are shown (the file on disk, which always matches) at
+    /// 100 %, so drawings keep their scale. Only if a page is larger than the chosen paper are you asked whether
+    /// to shrink it or cut it. Measurements and sketches are not printed. Printing runs in the background.
     /// </summary>
     async Task Print()
     {
@@ -643,11 +643,23 @@ public sealed partial class MainWindow : Window
         try
         {
             Crash.Note("print");
-            var scaling = await PrintOptionsDialog.Show(this, s.Doc.PageSizes[s.Order[_canvas.CurrentPage]]);
-            if (scaling == null || !ReferenceEquals(_s, s)) return;
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             job = Printing.ShowDialog(hwnd, s.PageCount, _canvas.CurrentPage);
-            if (job == null || job.Pages.Count == 0) return;
+            if (job == null || job.Pages.Count == 0 || !ReferenceEquals(_s, s)) return;
+
+            var scaling = PrintScaling.ActualSize;
+            var paper = Printing.PaperSizeMm(job);
+            var sizes = job.Pages.Select(i => s.Doc.PageSizes[s.Order[i]]).ToList();
+            var larger = sizes.Where(z => !Printing.Fits(z, paper)).ToList();
+            if (paper.Short > 0 && larger.Count > 0)
+            {
+                static string Name(Avalonia.Size z) => Printing.PaperName(z.Width * 25.4 / 72, z.Height * 25.4 / 72);
+                var names = larger.Select(Name).Distinct().ToList();
+                var pageName = names.Count == 1 ? names[0] : string.Join(", ", names.Take(3));
+                var choice = await PaperTooSmallDialog.Show(this, pageName, Printing.PaperName(paper.Long, paper.Short), larger.Count, sizes.Count);
+                if (choice == null) return;
+                scaling = choice.Value;
+            }
 
             var bytes = s.DiskBytes;
             var title = Path.GetFileName(s.Path);
@@ -657,13 +669,10 @@ public sealed partial class MainWindow : Window
             var r = await Task.Run(() =>
             {
                 using var doc = PdfDoc.Load(bytes);
-                return Printing.Print(j, doc, title, scaling.Value);
+                return Printing.Print(j, doc, title, scaling);
             });
             var sent = r.Pages == 1 ? L.F("1 page sent to {0}.", job.PrinterName) : L.F("{0} pages sent to {1}.", r.Pages, job.PrinterName);
-            if (scaling == PrintScaling.Fit && (r.MinScale < 0.995 || r.MaxScale > 1.005))
-                sent += " " + (Math.Abs(r.MinScale - r.MaxScale) < 0.005
-                    ? L.F("Printed at {0} %.", Math.Round(r.MinScale * 100))
-                    : L.F("Printed at {0}–{1} %.", Math.Round(r.MinScale * 100), Math.Round(r.MaxScale * 100)));
+            if (r.MinScale < 0.995) sent += " " + L.F("Shrunk to {0} %.", Math.Round(r.MinScale * 100));
             Flash(sent);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PdfException)

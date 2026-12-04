@@ -17,7 +17,7 @@ A fast, uncluttered PDF reader for drawings – for everyone who reads them: arc
 - **Text search** (Ctrl+F): hits are highlighted on the pages, Enter/Shift+Enter (or F3) steps through them. Finds text stored as text in the PDF, not text exported as lines.
 - **One process, one window per file.** A PDF opened while the program runs (e.g. a double-click in Explorer) is handed to the running program in under 0.1 s, and a file that is already open is brought forward in its window.
 - **Other files in the folder**: "Choose another PDF in the same folder" in the toolbar lists every PDF in the folder with a preview of its first page, page count and when it changed. Type to filter, arrows and Enter to open. ← → (or the arrows that appear when the mouse is at the edge of the drawing) go straight to the previous/next file.
-- **Printing** (Ctrl+P or the printer button): first a choice between *actual size* (100 %, the drawing keeps its scale; a page larger than the paper is cut at the edges) and *fit to paper* (the whole page, the scale no longer holds), then the Windows print dialog for printer, paper and pages. Pages up to A3 start on actual size, larger ones on fit; the last choice is remembered. Portrait/landscape follows each page. Measurements and sketches are not printed.
+- **Printing** (Ctrl+P or the printer button): the Windows print dialog, then every page at 100 %, so drawings keep their scale. Only if a page is larger than the chosen paper (say A1 on A3) are you asked: shrink it to the paper, or print at 100 % and cut the edges. Portrait/landscape follows each page. Measurements and sketches are not printed.
 - **Full screen** for meetings: arrows, space or the mouse wheel turn whole pages.
 
 ## Keyboard shortcuts

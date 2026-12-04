@@ -8,8 +8,8 @@ public enum PrintScaling
 {
     /// <summary>100 %, centred on the paper: the drawing keeps its scale. A page larger than the paper is cut at the edges.</summary>
     ActualSize,
-    /// <summary>As large as fits in the printer's printable area (smaller or larger than 100 %).</summary>
-    Fit,
+    /// <summary>100 % for pages that fit on the paper; larger pages are shrunk to the printer's printable area.</summary>
+    ShrinkLarge,
 }
 
 /// <summary>Pages printed, and the smallest and largest size they were printed at (1 = 100 %).</summary>
@@ -84,6 +84,35 @@ public static unsafe partial class Printing
             return job;
         }
         finally { NativeMemory.Free(ranges); }
+    }
+
+    /// <summary>The chosen paper, short and long side in millimetres (from the printer's device context).</summary>
+    public static (double Short, double Long) PaperSizeMm(Job job)
+    {
+        double dpiX = GetDeviceCaps(job.Dc, LOGPIXELSX), dpiY = GetDeviceCaps(job.Dc, LOGPIXELSY);
+        double w = GetDeviceCaps(job.Dc, PHYSICALWIDTH), h = GetDeviceCaps(job.Dc, PHYSICALHEIGHT);
+        if (w <= 0 || h <= 0) { w = GetDeviceCaps(job.Dc, HORZRES); h = GetDeviceCaps(job.Dc, VERTRES); }
+        if (dpiX <= 0 || dpiY <= 0) return (0, 0);
+        double a = w / dpiX * 25.4, b = h / dpiY * 25.4;
+        return (Math.Min(a, b), Math.Max(a, b));
+    }
+
+    /// <summary>Does a page of this size (points) fit on the paper, turned whichever way is best (1 % slack)?</summary>
+    public static bool Fits(Avalonia.Size page, (double Short, double Long) paperMm)
+    {
+        double a = page.Width * 25.4 / 72, b = page.Height * 25.4 / 72;
+        return Math.Min(a, b) <= paperMm.Short * 1.01 && Math.Max(a, b) <= paperMm.Long * 1.01;
+    }
+
+    /// <summary>"A1 (841 × 594 mm)" for ISO A sizes, otherwise just the size in millimetres.</summary>
+    public static string PaperName(double wMm, double hMm)
+    {
+        var size = $"{wMm:0} × {hMm:0} mm";
+        (string Name, double Short, double Long)[] iso = [("A0", 841, 1189), ("A1", 594, 841), ("A2", 420, 594), ("A3", 297, 420), ("A4", 210, 297), ("A5", 148, 210)];
+        double s = Math.Min(wMm, hMm), l = Math.Max(wMm, hMm);
+        foreach (var a in iso)
+            if (Math.Abs(s - a.Short) <= 3 && Math.Abs(l - a.Long) <= 3) return $"{a.Name} ({size})";
+        return size;
     }
 
     /// <summary>A job for a printer by name with its default settings, without a dialog (used by the tests).</summary>
@@ -179,8 +208,10 @@ public static unsafe partial class Printing
         var size = doc.PageSizes[page];
         double pageW = size.Width, pageH = size.Height;                // points
 
+        // Fits on the sheet (1 % slack for rounding in paper sizes)?
+        bool fits = pageW <= physW / dpiX * 72 * 1.01 && pageH <= physH / dpiY * 72 * 1.01;
         double s, x, y; // x, y: top left in device pixels (relative to the printable area)
-        if (scaling == PrintScaling.ActualSize)
+        if (scaling == PrintScaling.ActualSize || fits)
         {
             // Centred on the sheet itself, not the printable area, so an A3 page on A3 lines up with the paper.
             s = 1;

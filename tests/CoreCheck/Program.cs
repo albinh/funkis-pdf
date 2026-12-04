@@ -265,26 +265,39 @@ if (fixtures)
             }
         File.Delete(outFile);
 
-        // Fit to paper: A3 pages shrunk onto the default paper (A4 or Letter), the whole frame on the sheet.
+        // Shrink large pages: A3 shrunk onto the default paper (A4 or Letter), the whole frame on the sheet.
         using var job2 = Printing.ForPrinter(printer, [0])!;
-        var pr2 = Printing.Print(job2, doc, "plan.pdf", PrintScaling.Fit, outFile);
-        Check.That(pr2.Pages == 1 && pr2.MinScale is > 0.5 and < 0.9, $"print, fit to paper: A3 shrunk ({pr2.MinScale:0.00})");
+        var paper = Printing.PaperSizeMm(job2);
+        Console.WriteLine($"  default paper: {Printing.PaperName(paper.Long, paper.Short)}");
+        Check.That(!Printing.Fits(doc.PageSizes[0], paper) && Printing.Fits(doc.PageSizes[3], paper), "print: A3 page doesn't fit the default paper, A4 page does");
+        Check.Equal("A1 (841 × 594 mm)", Printing.PaperName(841, 594), "paper name: A1");
+        Check.Equal("500 × 700 mm", Printing.PaperName(500, 700), "paper name: other size");
+        var pr2 = Printing.Print(job2, doc, "plan.pdf", PrintScaling.ShrinkLarge, outFile);
+        Check.That(pr2.Pages == 1 && pr2.MinScale is > 0.5 and < 0.9, $"print, shrink large pages: A3 shrunk ({pr2.MinScale:0.00})");
         PdfDoc? fitted = null;
         for (int i = 0; i < 120 && fitted == null; i++)
         {
             try { fitted = PdfDoc.Load(DocumentSession.ReadShared(outFile)); }
             catch (Exception ex) when (ex is IOException or PdfException) { Thread.Sleep(250); }
         }
-        Check.That(fitted != null, "print, fit to paper: output file written");
+        Check.That(fitted != null, "print, shrink large pages: output file written");
         if (fitted != null)
             using (fitted)
             {
                 var box = InkBox(fitted, 0); var sheet = fitted.PageSizes[0];
                 // The frame is 20 pt in on the A3 page: all four sides must be on the sheet, none cut.
                 Check.That(box.X > 5 && box.Y > 5 && box.Right < sheet.Width - 5 && box.Bottom < sheet.Height - 5 && box.Width > sheet.Width * 0.8,
-                    "print, fit to paper: the whole page is on the sheet", $"{box} on {sheet}");
+                    "print, shrink large pages: the whole page is on the sheet", $"{box} on {sheet}");
             }
         File.Delete(outFile);
+
+        // Shrink large pages leaves a page that fits at 100 %.
+        using var job3 = Printing.ForPrinter(printer, [3])!;
+        var pr3 = Printing.Print(job3, doc, "plan.pdf", PrintScaling.ShrinkLarge, outFile);
+        Check.That(pr3.MinScale == 1, "print, shrink large pages: an A4 page stays at 100 %");
+        for (int i = 0; i < 120 && !File.Exists(outFile); i++) Thread.Sleep(250);
+        Thread.Sleep(500);
+        try { File.Delete(outFile); } catch (IOException) { }
     }
 }
 

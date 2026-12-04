@@ -510,16 +510,17 @@ Step("15. About: version, licence, no warranty (F1)", () =>
     Check.That(WaitFor(() => w.OwnedWindows.Count == 0, 2000), "Enter closes it");
 });
 
-Step("16. Print: choose 100 % or fit to paper first (Ctrl+P)", () =>
+Step("16. Print: asked only when the drawing is larger than the paper", () =>
 {
-    // Only our own dialog: Esc cancels it, so the Windows print dialog never opens here.
-    Key1(w, Key.P, PhysicalKey.P, "p", RawInputModifiers.Control);
-    Check.That(WaitFor(() => w.OwnedWindows.Count > 0, 3000), "Ctrl+P asks about scaling first");
+    // The Windows print dialog can't run here, so the question that follows it is opened directly.
+    _ = PaperTooSmallDialog.Show(w, "A1 (841 × 594 mm)", "A3 (420 × 297 mm)", 1, 1);
+    Check.That(WaitFor(() => w.OwnedWindows.Count > 0, 3000), "the question is shown");
     var dlg = w.OwnedWindows.FirstOrDefault();
     Check.Equal(Sv("Skriv ut", "Print"), dlg?.Title, "title");
-    var radios = dlg?.GetVisualDescendants().OfType<RadioButton>().ToList() ?? [];
-    Check.Equal(2, radios.Count, "two choices: actual size and fit to paper");
-    if (dlg != null) Shot(dlg, "25-print-options");
+    var buttons = dlg?.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).ToList() ?? [];
+    Check.That(buttons.Contains(Sv("Förminska till papperet", "Shrink to the paper")) && buttons.Contains(Sv("Skriv ut i 100 %", "Print at 100 %")),
+        "choices: shrink or 100 %", string.Join(" | ", buttons));
+    if (dlg != null) Shot(dlg, "25-print-paper-too-small");
     if (dlg != null) Key1(dlg, Key.Escape, PhysicalKey.Escape, null);
     Check.That(WaitFor(() => w.OwnedWindows.Count == 0, 2000), "Esc cancels");
 });

@@ -208,64 +208,35 @@ public static class MessageDialog
 }
 
 /// <summary>
-/// Before the Windows print dialog: print at 100 % (keeps the drawing's scale) or fit to the paper.
-/// The paper itself is chosen in the Windows dialog that follows.
+/// After the Windows print dialog, only if a page is larger than the chosen paper: shrink it to the paper,
+/// or print at 100 % (keeps the scale, cuts the edges). Null = cancel.
 /// </summary>
-public static class PrintOptionsDialog
+public static class PaperTooSmallDialog
 {
-    static PrintScaling? _last; // remembered while the program runs
-
-    public static async Task<PrintScaling?> Show(Window owner, Size pageSize)
+    public static async Task<PrintScaling?> Show(Window owner, string pageName, string paperName, int largerPages, int totalPages)
     {
         PrintScaling? result = null;
-        double wMm = pageSize.Width * 25.4 / 72, hMm = pageSize.Height * 25.4 / 72;
-        // A page up to A3 most likely goes on paper of its own size; a bigger one most likely doesn't.
-        bool upToA3 = Math.Max(wMm, hMm) <= 420 * 1.01 && Math.Min(wMm, hMm) <= 297 * 1.01;
-        var initial = _last ?? (upToA3 ? PrintScaling.ActualSize : PrintScaling.Fit);
-
         var root = new StackPanel { Spacing = 10 };
-        root.Children.Add(DialogKit.Heading(L.T("Print")));
-        root.Children.Add(DialogKit.Body(L.F("The page is {0}. You choose the printer and paper in the next step.", PaperName(wMm, hMm))));
-
-        RadioButton Option(string title, string sub, bool on)
-        {
-            var p = new StackPanel { Spacing = 2 };
-            p.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Pal.Text });
-            p.Children.Add(DialogKit.Body(sub, Pal.TextSecondary, 12));
-            return new RadioButton { GroupName = "scaling", Content = p, IsChecked = on, Margin = new Thickness(0, 4, 0, 0) };
-        }
-        var actual = Option(L.T("Actual size (100 %)"),
-            L.T("The drawing keeps its scale. If the page is larger than the paper, the edges are cut off."), initial == PrintScaling.ActualSize);
-        var fit = Option(L.T("Fit to paper"),
-            L.T("The whole page fits on the paper, but the scale no longer holds – 1:100 on A1 becomes about 1:200 on A3."), initial == PrintScaling.Fit);
-        root.Children.Add(actual);
-        root.Children.Add(fit);
+        root.Children.Add(DialogKit.Heading(L.T("The drawing is larger than the paper")));
+        root.Children.Add(DialogKit.Body(totalPages == 1
+            ? L.F("The page is {0}, but the paper is {1}.", pageName, paperName)
+            : largerPages == totalPages
+                ? L.F("The pages are {0}, but the paper is {1}.", pageName, paperName)
+                : L.F("{0} of {1} pages are larger than the paper, {2}. The others are printed at 100 %.", largerPages, totalPages, paperName)));
+        root.Children.Add(DialogKit.Body(L.T("Shrink: the whole page fits, but the scale no longer holds – 1:100 on A1 becomes about 1:200 on A3.\n100 %: the scale holds, but the edges are cut off."), Pal.TextMuted, 12));
 
         var cancel = DialogKit.Btn(L.T("Cancel"));
-        var ok = DialogKit.Btn(L.T("Continue…"), primary: true);
-        ok.IsDefault = true;
-        root.Children.Add(DialogKit.ButtonRow(cancel, ok));
+        var actual = DialogKit.Btn(L.T("Print at 100 %"));
+        var shrink = DialogKit.Btn(L.T("Shrink to the paper"), primary: true);
+        shrink.IsDefault = true;
+        root.Children.Add(DialogKit.ButtonRow(cancel, actual, shrink));
 
-        var w = DialogKit.Make(L.T("Print"), root, 440);
+        var w = DialogKit.Make(L.T("Print"), root, 500);
         cancel.Click += (_, _) => w.Close();
-        ok.Click += (_, _) =>
-        {
-            result = _last = fit.IsChecked == true ? PrintScaling.Fit : PrintScaling.ActualSize;
-            w.Close();
-        };
-        w.Opened += (_, _) => ok.Focus();
+        actual.Click += (_, _) => { result = PrintScaling.ActualSize; w.Close(); };
+        shrink.Click += (_, _) => { result = PrintScaling.ShrinkLarge; w.Close(); };
+        w.Opened += (_, _) => shrink.Focus();
         await w.ShowDialog(owner);
         return result;
-    }
-
-    /// <summary>"A1 (841 × 594 mm)" for ISO A sizes, otherwise just the size in millimetres.</summary>
-    public static string PaperName(double wMm, double hMm)
-    {
-        var size = $"{wMm:0} × {hMm:0} mm";
-        (string Name, double Short, double Long)[] iso = [("A0", 841, 1189), ("A1", 594, 841), ("A2", 420, 594), ("A3", 297, 420), ("A4", 210, 297), ("A5", 148, 210)];
-        double s = Math.Min(wMm, hMm), l = Math.Max(wMm, hMm);
-        foreach (var a in iso)
-            if (Math.Abs(s - a.Short) <= 3 && Math.Abs(l - a.Long) <= 3) return $"{a.Name} ({size})";
-        return size;
     }
 }
