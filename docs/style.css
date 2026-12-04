@@ -68,3 +68,8 @@ footer a { color: var(--muted); }
 }
 header nav a.lang { color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 1px 10px; }
 @media (max-width: 760px) { header nav { display: flex; } header nav a:not(.lang) { display: none; } }
+.badge {
+  display: inline-block; margin-bottom: 18px; padding: 3px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--orange); background: #fbeee8; border: 1px solid #f2cdbd;
+}

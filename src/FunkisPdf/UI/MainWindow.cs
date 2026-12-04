@@ -694,7 +694,9 @@ public sealed partial class MainWindow : Window
     async Task ShowAbout()
     {
         Crash.Note("about");
-        var text = L.F("Version {0}", Crash.Version) + "\n\n"
+        // Versions before 1.0 are betas.
+        var version = Crash.Version.StartsWith("0.") ? L.F("{0} (beta)", Crash.Version) : Crash.Version;
+        var text = L.F("Version {0}", version) + "\n\n"
             + L.T("A fast, uncluttered PDF reader for drawings.") + "\n\n"
             + "Copyright © 2026 Albin Holmgren\n\n"
             + L.T("Funkis PDF is free software: you may use, share and change it under the GNU General Public License, version 3 or later. It comes with absolutely no warranty.") + "\n\n"

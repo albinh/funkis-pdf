@@ -95,8 +95,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          # Versions before 1.0 are betas (but not GitHub "pre-releases": those are skipped by releases/latest,
+          # which the Download button on funkispdf.se points to).
+          $beta = if ($env:VERSION.StartsWith('0.')) { ' (beta)' } else { '' }
           $notes = @"
-          **Funkis PDF $env:VERSION** – en snabb, avskalad PDF-läsare för ritningar. / A fast, uncluttered PDF reader for drawings.
+          **Funkis PDF $env:VERSION$beta** – en snabb, avskalad PDF-läsare för ritningar. / A fast, uncluttered PDF reader for drawings.
 
           - ``FunkisPDF-$env:VERSION-setup.exe`` – installationsprogram för Windows 10/11 (ingen administratörsbehörighet behövs) / installer
           - ``FunkisPDF-$env:VERSION-portable.exe`` – en enda fil, ingen installation / single file, no installation
@@ -106,4 +109,4 @@ jobs:
 
           Fri programvara under GPL-3.0-or-later. / Free software, GPL-3.0-or-later.
           "@
-          gh release create '${{ github.ref_name }}' release/* --title "Funkis PDF $env:VERSION" --notes $notes
+          gh release create '${{ github.ref_name }}' release/* --title "Funkis PDF $env:VERSION$beta" --notes $notes

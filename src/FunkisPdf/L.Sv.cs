@@ -164,5 +164,6 @@ public static partial class L
         ["Funkis PDF is free software: you may use, share and change it under the GNU General Public License, version 3 or later. It comes with absolutely no warranty."] = "Funkis PDF är fri programvara: du får använda, dela och ändra den enligt GNU General Public License, version 3 eller senare. Programmet levereras helt utan garanti.",
         ["Source code and more: funkispdf.se"] = "Källkod och mer: funkispdf.se",
         ["Licences"] = "Licenser",
+        ["{0} (beta)"] = "{0} (beta)",
     };
 }
