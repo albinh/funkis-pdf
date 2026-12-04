@@ -1,6 +1,6 @@
 # Funkis PDF
 
-En snabb, avskalad PDF-läsare för ritningar. Avalonia (C#) och PDFium.
+En snabb, avskalad PDF-läsare för ritningar. Avalonia (C#) och PDFium. Webbplats: [funkispdf.se](https://funkispdf.se) (källan ligger i `docs/`).
 
 - **Låser inte filen** medan du tittar. Den laddas om automatiskt när den ändras på disk (t.ex. ny export från Revit).
 - **Sidändringar sparas direkt.** Vid varje ändring låses filen, kontrolleras, skrivs och släpps – på några hundradelar. Är filen öppen i ett annat program, eller har den ändrats utifrån, görs ingen ändring alls. Ångra skriver tillbaka; "Återställ original" i statusraden ger exakt den ursprungliga filen. Före första ändringen läggs en kopia i `%LOCALAPPDATA%\FunkisPdf\Backup` (rensas efter 30 dagar). Bokmärken och formulär följer med.
