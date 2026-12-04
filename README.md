@@ -123,6 +123,12 @@ UI texts are written in English in the code (`L.T("…")` / `L.F("…{0}", x)`),
 - Snapping works on vector lines only, not on drawings stored as images in the PDF.
 - The program is not code-signed yet, so Windows SmartScreen warns on first start.
 
+## How it's made
+
+Funkis PDF is designed and tested by Albin Holmgren, an architect – not a programmer. The code is written with Claude, Anthropic's AI model: Albin decides what the program should do and how it should feel to use, and tries it on real drawings in daily work; Claude writes the code. Every change is checked by the automated tests above – the UI test run in two languages and a stress test against almost 1,900 real-world PDF files.
+
+Nobody has reviewed the code line by line. Bug reports, code review and pull requests are very welcome.
+
 ## Licence
 
 Funkis PDF is free software under the [GNU General Public License, version 3 or later](LICENSE) (GPL-3.0-or-later). Copyright © 2026 Albin Holmgren.
