@@ -118,6 +118,33 @@ Step("2. Open a file", () =>
     Check.Equal("doc.pdf – Funkis PDF", w.Title, "title");
 });
 
+Step("2a. Resizing the window zooms the drawing with it", () =>
+{
+    var canvas = Field<PdfCanvas>(w, "_canvas");
+    // A fitted page stays fitted.
+    canvas.FitPage(0); Pump(200);
+    double z0 = canvas.Zoom;
+    w.Width = 1000; w.Height = 640; Pump(400);
+    double z1 = canvas.Zoom;
+    Check.That(z1 < z0 * 0.8, "smaller window: zoomed out", $"{z0:0.000} -> {z1:0.000}");
+    Shot(w, "02a-smaller-window");
+    w.Width = 1400; w.Height = 880; Pump(400);
+    Check.That(Math.Abs(canvas.Zoom - z0) / z0 < 0.02, "back to the old size: same zoom again", $"{z0:0.000} -> {canvas.Zoom:0.000}");
+    // Zoomed in on a detail: zooms in proportion and back again.
+    canvas.SetZoom(2.0); Pump(200);
+    double zd = canvas.Zoom;
+    w.Width = 1000; w.Height = 640; Pump(400);
+    Check.That(canvas.Zoom < zd * 0.8, "zoomed in, smaller window: zoomed out with it", $"{zd:0.000} -> {canvas.Zoom:0.000}");
+    w.Width = 1400; w.Height = 880; Pump(400);
+    Check.That(Math.Abs(canvas.Zoom - zd) / zd < 0.01, "zoomed in, back to the old size: same zoom", $"{zd:0.000} -> {canvas.Zoom:0.000}");
+    double z2 = canvas.Zoom;
+    Key1(w, Key.B, PhysicalKey.B, "b", RawInputModifiers.Control); Pump(300);
+    Check.Equal(z2, canvas.Zoom, "hiding the page panel doesn't zoom");
+    Key1(w, Key.B, PhysicalKey.B, "b", RawInputModifiers.Control); Pump(300);
+    Check.Equal(z2, canvas.Zoom, "showing it again doesn't zoom either");
+    canvas.FitPage(0); Pump(200);
+});
+
 Step("2b. Snapping while measuring (zoomed in on page 2)", () =>
 {
     var canvas = Field<PdfCanvas>(w, "_canvas");

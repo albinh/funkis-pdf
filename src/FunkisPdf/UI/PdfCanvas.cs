@@ -29,6 +29,7 @@ public sealed class PdfCanvas : Control
     Rect[] _pages = [];        // per display position, in document coordinates
     Size _docSize;
     bool _needFit = true;
+    Size _lastWindowSize;     // to tell a resized window from a panel being shown or hidden
     const double Gap = 16, DocMargin = 28;
     const double PreviewMaxPx = 1400;
 
@@ -223,8 +224,32 @@ public sealed class PdfCanvas : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (_needFit) TryInitialFit();
-        else ViewUpdated();
+        // Only when the window itself changed size: showing the page panel or the search bar just makes room.
+        var top = TopLevel.GetTopLevel(this)?.ClientSize ?? default;
+        bool windowResized = top != _lastWindowSize && _lastWindowSize != default;
+        _lastWindowSize = top;
+        if (_needFit) { TryInitialFit(); return; }
+
+        // The window was resized or maximised: zoom with it.
+        var o = e.PreviousSize;
+        var n = e.NewSize;
+        if (windowResized && o.Width > 0 && o.Height > 0 && n.Width > 0 && n.Height > 0 && _pages.Length > 0)
+        {
+            // A whole page fitted to the view stays fitted to it.
+            int cur = CurrentPage;
+            var r = _pages[cur];
+            double pad = _presentation ? 4 : 24;
+            var view = new Rect(_scroll.X, _scroll.Y, o.Width / _zoom, o.Height / _zoom);
+            double fitZoom = Math.Min((o.Width - 2 * pad) / r.Width, (o.Height - 2 * pad) / r.Height);
+            if (view.Contains(r) && _zoom >= fitZoom * 0.9) { FitPage(cur); return; }
+
+            // Otherwise the same centre, zoomed by the change in size (the geometric mean of width and height,
+            // so making the window smaller and then larger again gives back the same view).
+            var center = new Point(_scroll.X + o.Width / _zoom / 2, _scroll.Y + o.Height / _zoom / 2);
+            _zoom = Math.Clamp(_zoom * Math.Sqrt(n.Width / o.Width * (n.Height / o.Height)), 0.01, 64);
+            _scroll = new Vector(center.X - n.Width / _zoom / 2, center.Y - n.Height / _zoom / 2);
+        }
+        ViewUpdated();
     }
 
     public void FitPage(int? viewIndex = null)
